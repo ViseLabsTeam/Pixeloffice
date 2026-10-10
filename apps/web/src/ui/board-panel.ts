@@ -13,6 +13,7 @@ export class BoardPanel {
   private readonly dialog=element<HTMLDialogElement>('board-dialog');
   private readonly video=element<HTMLVideoElement>('screen-preview');
   private readonly drawing:DrawingSurface;
+  private readonly canvasResize:ResizeObserver;
   private tab:Tab='draw';
   private previousFocus:HTMLElement|undefined;
   private destroyed=false;
@@ -24,13 +25,20 @@ export class BoardPanel {
     this.drawing=new DrawingSurface(element<HTMLCanvasElement>('board-canvas'),()=>{
       this.renderDrawing();this.callbacks.changed(this.drawing.dirty);
     });
+    // Enlarge the visible sheet to fit the right pane, without changing the bitmap or its history.
+    this.canvasResize=new ResizeObserver(entries=>{
+      const bounds=entries[0]?.contentRect;if(!bounds||bounds.width<=0||bounds.height<=0)return;
+      const canvas=this.drawing.canvas,scale=Math.min(bounds.width/canvas.width,bounds.height/canvas.height);
+      canvas.style.width=`${canvas.width*scale}px`;canvas.style.height=`${canvas.height*scale}px`;
+    });
+    this.canvasResize.observe(element('board-stage'));
     click('board-close',()=>this.close());
     this.dialog.addEventListener('cancel',event=>{event.preventDefault();this.close();},options);
     for(const tab of ['draw','screen'] as const){
       const button=element(`board-tab-${tab}`);
       button.addEventListener('click',()=>this.selectTab(tab),options);
       button.addEventListener('keydown',event=>{
-        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+        if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
         event.preventDefault();const next=event.key==='Home'?'draw':event.key==='End'?'screen':tab==='draw'?'screen':'draw';
         this.selectTab(next);element(`board-tab-${next}`).focus();
       },options);
@@ -81,6 +89,7 @@ export class BoardPanel {
     for(const name of ['draw','screen'] as const){
       const active=name===tab;const button=element(`board-tab-${name}`);
       button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;element(`board-panel-${name}`).hidden=!active;
+      element(`board-tools-${name}`).hidden=!active;
     }
     this.renderScreen();
   }
@@ -137,7 +146,7 @@ export class BoardPanel {
   }
   reset(){this.close();this.drawing.reset();element('board-message').textContent='';}
   destroy(){
-    this.destroyed=true;this.controller.abort();this.close();this.drawing.destroy();
+    this.destroyed=true;this.controller.abort();this.canvasResize.disconnect();this.close();this.drawing.destroy();
     for(const [url,timer] of this.downloads){clearTimeout(timer);URL.revokeObjectURL(url);}this.downloads.clear();
   }
 }

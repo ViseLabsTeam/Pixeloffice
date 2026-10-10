@@ -15,6 +15,10 @@ Atajos dentro del editor: **B** lápiz, **E** goma, **L** línea, **R** rectáng
 
 El sprite del mapa es limpio si no quedan píxeles con alfa y sucio si hay trazos. Abrir el panel por sí solo no dibuja ni borra. El dibujo nunca se estampa sobre el PNG del mapa. Los colliders y el orden de renderizado conservan sus valores.
 
+### Distribución del editor — 2026-10-10
+
+El panel ocupa casi toda la pantalla. Herramientas, colores, acciones, pestañas, presentación y cierre se organizan en una columna izquierda con desplazamiento independiente. La derecha queda para el lienzo o la vista de presentación, aprovechando toda la altura. Un `ResizeObserver` ajusta el tamaño visual del lienzo al espacio disponible conservando su proporción; el bitmap de 960×540, los trazos y el historial no se redimensionan. Las pestañas verticales admiten flechas arriba/abajo, Inicio y Fin.
+
 ## Presentar pantalla
 
 1. Abrir **Presentar pantalla** dentro del pizarrón, o **Configuración → Pantalla → Abrir presentación**.

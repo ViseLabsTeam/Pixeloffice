@@ -88,16 +88,17 @@
       </section>
     </dialog>
     <dialog id="board-dialog" aria-labelledby="board-title" aria-describedby="board-description">
+      <div class="board-sidebar">
       <div class="board-heading">
         <div><p class="menu-eyebrow">ESPACIO DE IDEAS</p><h2 id="board-title">El pizarrón</h2></div>
-        <div class="board-heading-actions"><button id="board-stop-presentation" class="pixel-button danger-button" type="button" hidden>Detener presentación</button><button id="board-close" class="close-button" type="button" aria-label="Cerrar pizarrón">×</button></div>
       </div>
       <p id="board-description" class="menu-note">Dibujá o presentá tu pantalla. Tu dibujo se conserva al cerrar este panel.</p>
-      <div class="board-tabs" role="tablist" aria-label="Contenido del pizarrón">
-        <button id="board-tab-draw" role="tab" type="button" aria-selected="true" aria-controls="board-panel-draw">Dibujar</button>
-        <button id="board-tab-screen" role="tab" type="button" aria-selected="false" aria-controls="board-panel-screen" tabindex="-1">Presentar pantalla</button>
+      <div class="board-heading-actions"><button id="board-close" class="pixel-button quiet-button" type="button" aria-label="Cerrar pizarrón">← Cerrar pizarrón</button><button id="board-stop-presentation" class="pixel-button danger-button" type="button" hidden>Detener presentación</button></div>
+      <div class="board-tabs" role="tablist" aria-label="Contenido del pizarrón" aria-orientation="vertical">
+        <button id="board-tab-draw" role="tab" type="button" aria-selected="true" aria-controls="board-tools-draw board-panel-draw">Dibujar</button>
+        <button id="board-tab-screen" role="tab" type="button" aria-selected="false" aria-controls="board-tools-screen board-panel-screen" tabindex="-1">Presentar pantalla</button>
       </div>
-      <section id="board-panel-draw" role="tabpanel" aria-labelledby="board-tab-draw">
+      <div id="board-tools-draw" role="group" aria-label="Opciones del lienzo">
         <div class="drawing-toolbar" role="group" aria-label="Herramientas de dibujo">
           <div class="drawing-tools">
             <button class="pixel-button" data-drawing-tool="pen" type="button" aria-pressed="true" title="Lápiz (B)">✎ Lápiz</button>
@@ -127,17 +128,24 @@
             <button id="board-download" class="pixel-button quiet-button" type="button">Guardar PNG ↓</button>
           </div>
         </div>
-        <div class="drawing-desk"><canvas id="board-canvas" width="960" height="540" tabindex="0" aria-label="Lienzo para dibujar con mouse, lápiz o dedo" aria-describedby="drawing-help"></canvas></div>
         <div class="board-footer"><span id="board-document-state" role="status">Lienzo limpio</span><span id="drawing-help">B lápiz · E goma · Ctrl+Z deshacer · Esc cerrar</span></div>
         <p id="board-message" class="menu-note" role="status" aria-live="polite"></p>
-      </section>
-      <section id="board-panel-screen" role="tabpanel" aria-labelledby="board-tab-screen" hidden>
+      </div>
+      <div id="board-tools-screen" role="group" aria-label="Opciones de presentación" hidden>
         <div class="screen-controls"><button id="screen-toggle" class="pixel-button primary-button" type="button" aria-pressed="false">Presentar pantalla</button><label><input id="screen-audio" type="checkbox" /> Incluir audio, si la fuente lo permite</label></div>
-        <div class="screen-frame"><video id="screen-preview" autoplay muted playsinline hidden aria-label="Vista previa de la pantalla presentada"></video><div id="screen-placeholder"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M0 0h32v22H19v3h7v3H6v-3h7v-3H0zm3 3v16h26V3z" fill="currentColor" fill-rule="evenodd"/></svg><h3>Tu próxima idea, en pantalla</h3><p>Elegí qué mostrar desde el selector del navegador.</p></div></div>
         <p id="screen-source" class="menu-note">Sin presentación activa</p>
         <p id="screen-status" class="media-status" role="status" aria-live="polite"></p>
         <p class="menu-note">Vista local: todavía no se transmite a otras personas. La captura se detiene al cerrar el pizarrón. El audio capturado no se reproduce en tus altavoces.</p>
-      </section>
+      </div>
+      </div>
+      <div class="board-workspace">
+        <section id="board-panel-draw" role="tabpanel" aria-labelledby="board-tab-draw">
+          <div id="board-stage" class="drawing-desk"><canvas id="board-canvas" width="960" height="540" tabindex="0" aria-label="Lienzo para dibujar con mouse, lápiz o dedo" aria-describedby="drawing-help"></canvas></div>
+        </section>
+        <section id="board-panel-screen" role="tabpanel" aria-labelledby="board-tab-screen" hidden>
+          <div class="screen-frame"><video id="screen-preview" autoplay muted playsinline hidden aria-label="Vista previa de la pantalla presentada"></video><div id="screen-placeholder"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M0 0h32v22H19v3h7v3H6v-3h7v-3H0zm3 3v16h26V3z" fill="currentColor" fill-rule="evenodd"/></svg><h3>Tu próxima idea, en pantalla</h3><p>Elegí qué mostrar desde el selector del navegador.</p></div></div>
+        </section>
+      </div>
     </dialog>
     <script type="module" src="/src/app/main.ts"></script>
   </body>
