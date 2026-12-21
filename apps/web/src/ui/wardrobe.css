@@ -1,0 +1,57 @@
+#office-menu .avatar-picker {
+  position: relative; display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  max-height: 232px; overflow-y: auto; overscroll-behavior: contain;
+}
+.avatar-picker strong { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 3px; }
+#office-menu .avatar-picker button:focus-visible { outline-offset: -4px; }
+.wardrobe-actions { display: flex; gap: 8px; margin-bottom: 14px; }
+#office-menu .wardrobe-actions .edit-avatar { flex: 1; margin: 0; }
+.edit-pet { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 10px; }
+.edit-pet canvas, #pet-choices canvas { width: 36px; height: 33px; image-rendering: pixelated; }
+#office-menu .save-warning { margin: 0 0 10px; color: #ffb197; }
+.welcome-keys { flex-wrap: wrap; }
+.design-name { margin-left: auto; display: grid; font-size: 11px; color: var(--mint); }
+#design-name,#pet-name {
+  color: var(--cream); font: 15px 'Lucida Console', monospace; border: 2px solid #54787c;
+  background: #112832; padding: 8px; width: 205px; min-width: 0;
+}
+#pet-dialog {
+  width: min(430px,100% - 30px); max-width: none; max-height: calc(100dvh - 28px);
+  padding: 0; color: var(--cream); background: var(--ink); border: 4px solid var(--accent);
+  box-shadow: 8px 8px 0 #101e28,0 0 0 4px #101e28; scrollbar-color: var(--accent) var(--ink);
+  font: 14px/1.5 'Lucida Console','Courier New',monospace; overscroll-behavior: contain;
+}
+#pet-dialog::backdrop { background: #0d1f29c9; }
+.pet-scene {
+  display: grid; justify-items: center; align-content: end; gap: 6px; height: 225px;
+  padding-bottom: 15px; border-block: 3px solid #11232a; image-rendering: pixelated;
+  background: url('/assets/studio/office-background.png') center -65px / 960px 540px;
+}
+#pet-picture canvas { display: block; width: 144px; height: 132px; image-rendering: pixelated; }
+.pet-controls { display: grid; gap: 16px; padding: 18px; }
+#pet-choices,#pet-reactions { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
+#pet-choices button,#pet-reactions button { padding: 6px 2px; font-size: 11px; }
+#pet-choices button { display: grid; align-content: center; justify-items: center; gap: 6px; }
+#pet-choices button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #3c5555; }
+#pet-label { font-weight: bold; font-size: 12px; }
+#pet-name { display: block; width: 100%; margin-top: 7px; }
+#pet-tip { margin: 0; }
+#pet-reactions button::before { display: block; font-size: 18px; content: '♥'; color: #ff998c; }
+#pet-reactions [data-action="play"]::before { content: '●'; color: #72ddce; }
+#pet-reactions [data-action="feed"]::before { content: '★'; color: #ffd57c; }
+@media(max-width:710px){
+  #avatar-editor .editor-header { flex-wrap: wrap; }
+  .design-name { order: 3; width: 100%; display: flex; align-items: center; gap: 10px; }
+  #design-name { flex: 1; }
+  #avatar-editor .editor-actions { flex-wrap: wrap; justify-content: center; }
+  #avatar-editor .editor-actions button { flex: 1; white-space: nowrap; }
+  #office-menu .wardrobe-actions button { font-size: 11px; padding: 5px 4px; }
+  #office-menu .avatar-picker { max-height: 232px; }
+  #office-menu .edit-avatar::before { display: none; }
+  .edit-pet { gap: 3px; }
+  .welcome-keys { gap: 10px; }
+}
+@media(max-width:380px){
+  #office-menu .avatar-picker { max-height: 158px; }
+  .pet-controls { padding: 12px 10px; }
+}

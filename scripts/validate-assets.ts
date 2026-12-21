@@ -24,4 +24,5 @@ for (const asset of demoMap.assets) {
   if (createHash('sha256').update(bytes).digest('hex') !== asset.contentHash) throw new Error(`Hash incorrecto: ${asset.assetId}`);
   if (asset.sourceRect.x + asset.sourceRect.width > dimensions.width || asset.sourceRect.y + asset.sourceRect.height > dimensions.height) throw new Error(`Región fuera de la imagen: ${asset.assetId}`);
 }
-console.log(`Manifest ${demoMap.mapVersion}: ${demoMap.scenes.length} escena y ${demoMap.assets.length} imágenes verificadas.`);
+const images = new Set(demoMap.assets.map(asset => asset.imageUrl));
+console.log(`Manifest ${demoMap.mapVersion}: ${images.size} imágenes y ${demoMap.assets.length} regiones verificadas.`);

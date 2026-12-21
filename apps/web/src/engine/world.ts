@@ -1,10 +1,17 @@
 import { canCloseDoor, canOccupy, contains, facing, initialDoors, move, sceneColliders, type Direction, type MapBundle, type Point, type Rect, type Scene } from '@pixel-office/contracts';
 
+import { Companion, type PetConfig } from './companion';
+
 // I1 is a local spatial preview. I2 will reconcile this state with authenticated snapshots.
 export class LocalWorld {
   scene: Scene;
   position: Point;
   direction: Direction;
+  avatar: MapBundle['avatar']['models'][number];
+  companion?:Companion;
+  setPet(config:PetConfig){
+    this.companion=config.kind==='none'?undefined:new Companion(config,this.position,this.colliders);
+  }
   moving = false;
   boardDirty = false;
   displayName = '';
@@ -20,16 +27,18 @@ export class LocalWorld {
     const spawn = scene?.spawnPoints[map.entry.spawnId];
     if (!scene || !spawn) throw new Error('Entrada de mapa inválida');
     this.scene = scene; this.position = { x: spawn.x, y: spawn.y }; this.direction = spawn.direction;
+    this.avatar = map.avatar.models[0]!;
     this.doors = initialDoors(map);
     this.colliders = sceneColliders(map, scene, this.doors);
   }
   step(input: Point, seconds: number): boolean {
     if (this.transitioning || this.destroyed) { this.moving = false; return false; }
-    const next = move(this.map, this.scene, this.position, input, seconds, this.colliders);
+    const next = move(this.map, this.scene, this.position, input, seconds, this.colliders, this.companion?.record);
     const direction = facing(input, this.direction);
     this.moving = next.x !== this.position.x || next.y !== this.position.y;
     const changed = this.moving || direction !== this.direction;
     this.position = next; this.direction = direction;
+    this.companion?.step(next,this.moving,seconds);
     return changed;
   }
   nearbyDoor() {
@@ -71,7 +80,9 @@ export class LocalWorld {
       await prepare(destination);
       if (this.destroyed) return false;
       this.scene = destination; this.position = { x: spawn.x, y: spawn.y }; this.direction = spawn.direction; this.moving = false;
-      this.colliders = colliders; this.cooldownUntil = now + 400; this.blockedPortal = undefined;
+      this.colliders = colliders;
+      if(this.companion)this.setPet(this.companion.config);
+      this.cooldownUntil = now + 400; this.blockedPortal = undefined;
       return true;
     } finally { this.transitioning = false; }
   }

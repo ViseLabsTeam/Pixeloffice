@@ -1,5 +1,7 @@
 # 08 — Assets y mapa fijo: contrato con Peredo
 
+> Antecedente de `demo-v5`. La propuesta de rediseño `demo-v6` usa una [nueva distribución y modelos propios](docs/ajuste-mapa-oficina.md). Se conserva aquí el detalle de la entrega anterior.
+
 **Versión:** 2.3 · **Actualizado:** 2026-10-08 · **Destinatarios:** Peredo y desarrollo.
 
 ## 1. Objetivo

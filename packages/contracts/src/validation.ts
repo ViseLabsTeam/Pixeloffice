@@ -11,12 +11,18 @@ const point = object({ x: number, y: number });
 const rect = object({ shape: { const: 'rect' }, x: number, y: number, width: positive, height: positive });
 const direction = { enum: ['up', 'down', 'left', 'right'] };
 const nullable = (schema: unknown) => ({ anyOf: [schema, { type: 'null' }] });
+const animation = array(object({ assetId: id, durationMs: positive }));
+const avatarModel = object({
+  avatarId: id, label: { type:'string', minLength:1, maxLength:32 },
+  views: object({ up:id, down:id, left:id, right:id }),
+  animations: object({ up:animation, down:animation, left:animation, right:animation })
+});
 export const mapSchema = {
-  $id: 'https://pixel-office.local/schemas/map-v1',
+  $id: 'https://pixel-office.local/schemas/map-v2',
   ...object({
-    schemaVersion: { const: 1 }, mapVersion: id,
+    schemaVersion: { const: 2 }, mapVersion: id,
     entry: object({ sceneId: id, spawnId: id }),
-    avatar: object({ avatarId: id, views: object({ up: id, down: id, left: id, right: id }), animations: object({ up: array(object({ assetId: id, durationMs: positive })), down: array(object({ assetId: id, durationMs: positive })), left: array(object({ assetId: id, durationMs: positive })), right: array(object({ assetId: id, durationMs: positive })) }), footCollider: rect }),
+    avatar: object({ models: { ...array(avatarModel), minItems: 1 }, footCollider: rect }),
     assets: array(object({
       schemaVersion: { const: 1 }, assetId: id,
       imageUrl: { type: 'string', pattern: '^/assets/[a-z0-9/-]+\\.(png|jpeg)$' },
@@ -32,7 +38,7 @@ export const mapSchema = {
       variant: id, contentHash: { type: 'string', pattern: '^[a-f0-9]{64}$' }
     })),
     scenes: array(object({
-      schemaVersion: { const: 1 }, mapVersion: id, sceneId: id, name: { type: 'string', minLength: 1, maxLength: 100 },
+      schemaVersion: { const: 2 }, mapVersion: id, sceneId: id, name: { type: 'string', minLength: 1, maxLength: 100 },
       logicalSize: object({ width: positive, height: positive }),
       background: object({ assetId: id, color: { type: 'string', pattern: '^#[a-fA-F0-9]{6}$' } }),
       spawnPoints: { type: 'object', minProperties: 1, propertyNames: id, additionalProperties: object({ x: number, y: number, direction }) },
@@ -43,7 +49,7 @@ export const mapSchema = {
       presentationSurfaces: array(object({ surfaceId: id, objectId: id, area: rect })),
       colliders: array(object({ colliderId: id, area: rect })),
       interactions: array(object({ hotspotId: id, kind: { enum: ['board','computer'] }, label: { type:'string', minLength:1 }, area: rect })),
-      windows: array(rect), trainFrames: array(object({ assetId: id, durationMs: positive })),
+      windows: array(rect), train: object({ assetId: id, travelMs: positive, pauseMs: positive }),
       board: object({ cleanAssetId: id, dirtyAssetId: id, position: point, scale: positive, flipX: { type:'boolean' } })
     }))
   })
@@ -60,10 +66,13 @@ export function validateMap(candidate: unknown): MapBundle {
   unique(map.scenes.flatMap(scene => scene.doors.map(door => door.doorId)), 'puertas');
   const entry = map.scenes.find(scene => scene.sceneId === map.entry.sceneId);
   if (!entry?.spawnPoints[map.entry.spawnId]) throw new Error('Entrada de mapa inexistente');
-  for (const view of Object.values(map.avatar.views)) assetById(map, view);
-  for (const frames of Object.values(map.avatar.animations)) {
-    if (!frames.length) throw new Error('Animación de avatar vacía');
-    for (const frame of frames) assetById(map, frame.assetId);
+  unique(map.avatar.models.map(model => model.avatarId), 'avatares');
+  for (const model of map.avatar.models) {
+    for (const view of Object.values(model.views)) assetById(map, view);
+    for (const frames of Object.values(model.animations)) {
+      if (!frames.length) throw new Error('Animación de avatar vacía');
+      for (const frame of frames) assetById(map, frame.assetId);
+    }
   }
   const doors = initialDoors(map);
   for (const asset of map.assets) {
@@ -79,7 +88,7 @@ export function validateMap(candidate: unknown): MapBundle {
     unique(scene.colliders.map(item => item.colliderId), 'colliders');
     unique(scene.interactions.map(item => item.hotspotId), 'interacciones');
     for (const item of scene.objects) assetById(map, item.assetId);
-    for (const frame of scene.trainFrames) assetById(map, frame.assetId);
+    assetById(map, scene.train.assetId);
     assetById(map, scene.board.cleanAssetId); assetById(map, scene.board.dirtyAssetId);
     for (const door of scene.doors) {
       assetById(map, door.openAssetId); assetById(map, door.closedAssetId);

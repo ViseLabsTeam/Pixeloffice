@@ -1,5 +1,6 @@
 import '../ui/styles.css';
-import { canOccupy } from '@pixel-office/contracts';
+import { Wardrobe } from '../ui/wardrobe';
+import { canOccupy, type Point } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import { Input } from '../engine/input';
 import { LocalWorld } from '../engine/world';
@@ -62,8 +63,12 @@ function wake() {
   if (trainTimer) { clearTimeout(trainTimer); trainTimer = 0; }
   if (!frame && ready && !disposed && !document.hidden) frame = requestAnimationFrame(tick);
 }
-function action() {
+function action(tap?:Point) {
   if (!ready || openPanels.size || !menu.entered || world.transitioning) return;
+  if(tap && world.companion && renderer.hitPet(world.companion,tap)){
+    wardrobe.openPet();
+    return;
+  }
   const message = world.toggleDoor();
   if (message) notify(message);
   else if (world.nearbyInteraction()?.kind === 'board') {
@@ -76,6 +81,7 @@ function action() {
 }
 const input = new Input(canvas,wake,action,{
   r: () => { void resetWorld(); },
+  p: () => wardrobe.openPet(),
   c: () => { void localMedia.toggle('camera'); },
   m: () => { void localMedia.toggle('microphone'); },
   escape: () => menu.openSettings()
@@ -88,6 +94,24 @@ const board = new BoardPanel(screenShare,{
   blocked: blocked => blockControls('board',blocked),
   changed: dirty => { world.boardDirty=dirty;updateInterface();wake(); }
 });
+const wardrobe = new Wardrobe(demoMap,{
+  select: (model,custom) => {
+    world.avatar=model;
+    renderer.customAtlas=custom;
+    canvas.dataset.avatar=custom?'custom':model.avatarId;
+    wake();
+  },
+  pet: (config,action) => {
+    if(world.companion?.config.kind!==config.kind)world.setPet(config);
+    else world.companion.config=config;
+    if(action&&world.companion){
+      world.companion.react(action);
+      notify(config.name+({pet:' recibe una caricia.',play:' juega con la pelota.',feed:' disfruta su premio.'})[action]);
+    }
+    wake();
+  },
+  blocked: blocked=>blockControls('pet',blocked)
+},controller.signal);
 const menu = new OfficeMenu(audio,localMedia,{
   nameChanged: name => { world.displayName = name; canvas.dataset.playerName = name; },
   blocked: blocked => blockControls('menu',blocked),
@@ -112,16 +136,19 @@ function tick(time: number) {
   if (!openPanels.size && menu.entered) void transition();
   const nextTrainFrameMs = renderer.draw(world,seconds);
   updateInterface();
-  if (vector.x || vector.y) wake();
+  if (vector.x || vector.y || world.companion?.walking || world.companion?.action) wake();
   else {
     lastTime = 0;
-    if (nextTrainFrameMs !== null) trainTimer = window.setTimeout(wake,Math.max(1,Math.ceil(nextTrainFrameMs)));
+    const delay=world.companion?Math.min(420,nextTrainFrameMs??420):nextTrainFrameMs;
+    if (delay!==null) trainTimer=window.setTimeout(wake,Math.max(1,Math.ceil(delay)));
   }
 }
 async function resetWorld() {
   if (world.transitioning || !ready) return;
   const next = new LocalWorld(demoMap);
   next.displayName = world.displayName;
+  next.avatar = world.avatar;
+  if(world.companion)next.setPet(world.companion.config);
   next.boardDirty = board.dirty;
   ready = false; menu.setReady(false); input.reset();
   try {

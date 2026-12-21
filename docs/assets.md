@@ -1,4 +1,12 @@
-# Inventario de arte — entrega parcial
+# Inventario de arte
+
+## Estudio · demo-v6
+
+El rediseño del 21 de diciembre de 2026 usa 20 PNG con 64 regiones en `apps/web/public/assets/studio/`. Los personajes se generan con el [molde compartido](../apps/web/src/avatar/art.ts) y la oficina desde [scripts/art](../scripts/art). La [guía de ajuste](ajuste-mapa-oficina.md) describe sus medidas y animaciones.
+
+## Entrega anterior · demo-v5
+
+El resto de este inventario describe el material histórico de la pre-alpha.
 
 Revisado el 2026-10-08. Contrato vigente: [08](../08_CONTRATO_ASSETS_Y_MAPAS.md). Los tamaños se leyeron de los archivos locales; no acreditan por sí solos escala de mundo, transparencia, pivots ni aprobación visual.
 

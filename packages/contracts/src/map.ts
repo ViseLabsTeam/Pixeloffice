@@ -39,7 +39,7 @@ export interface Portal {
 export interface SceneCollider { colliderId: string; area: Rect }
 export interface SceneInteraction { hotspotId: string; kind: 'board' | 'computer'; label: string; area: Rect }
 export interface Scene {
-  schemaVersion: 1;
+  schemaVersion: 2;
   mapVersion: string;
   sceneId: string;
   name: string;
@@ -54,14 +54,20 @@ export interface Scene {
   colliders: SceneCollider[];
   interactions: SceneInteraction[];
   windows: Rect[];
-  trainFrames: AnimationFrame[];
+  train: { assetId: string; travelMs: number; pauseMs: number };
   board: { cleanAssetId: string; dirtyAssetId: string; position: Point; scale: number; flipX: boolean };
 }
+export interface AvatarModel {
+  avatarId: string;
+  label: string;
+  views: Record<Direction, string>;
+  animations: Record<Direction, AnimationFrame[]>;
+}
 export interface MapBundle {
-  schemaVersion: 1;
+  schemaVersion: 2;
   mapVersion: string;
   entry: { sceneId: string; spawnId: string };
-  avatar: { avatarId: string; views: Record<Direction, string>; animations: Record<Direction, AnimationFrame[]>; footCollider: Rect };
+  avatar: { models: AvatarModel[]; footCollider: Rect };
   assets: Asset[];
   scenes: Scene[];
 }

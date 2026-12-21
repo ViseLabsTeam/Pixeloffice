@@ -4,14 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#4a7890" />
+    <link rel="icon" href="/assets/studio/plant.png" />
     <title>Pixel Office</title>
   </head>
   <body>
     <main aria-label="Oficina Pixel Office">
-      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
+      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e p r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
     </main>
     <div class="sr-only">
-      <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
+      <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. P abre las opciones de tu mascota. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
       <p id="hint"></p>
       <p id="status" role="status" aria-live="polite">Cargando la oficina…</p>
     </div>
@@ -21,14 +22,18 @@
     <dialog id="office-menu" aria-labelledby="menu-title">
       <section id="welcome-view">
         <div class="welcome-art" aria-hidden="true">
-          <div class="pixel-window"></div>
-          <div class="avatar-platform"><img src="/assets/peredo/avatar-man-down-idle.png" alt="" /></div>
-          <span class="art-caption">UN LUGAR<br>PARA ENCONTRARSE</span>
+          <span class="avatar-preview"></span>
+          <span class="art-caption"></span>
         </div>
         <div class="welcome-content">
           <p class="menu-eyebrow">BIENVENIDO A</p>
           <h1 id="menu-title">PIXEL<br><span>OFFICE</span></h1>
-          <p class="welcome-copy">Tu lugar en la oficina empieza acá.</p>
+          <div class="avatar-picker" role="group" aria-label="Elegí tu avatar"></div>
+          <div class="wardrobe-actions">
+              <button type="button" class="edit-avatar pixel-button">Personalizar avatar</button>
+              <button type="button" class="edit-pet pixel-button" aria-label="Mi mascota"></button>
+            </div>
+            <p class="save-warning menu-note" role="status" hidden>El navegador no pudo guardar los diseños. Los cambios se mantienen hasta recargar.</p>
           <form id="entry-form" novalidate>
             <label for="entry-name">¿Cómo te llamás?</label>
             <input id="entry-name" name="displayName" type="text" autocomplete="nickname" maxlength="24" placeholder="Tu nombre" aria-describedby="entry-error" />
@@ -37,7 +42,7 @@
           </form>
           <button id="welcome-settings" class="pixel-button quiet-button" type="button">Configuración <span aria-hidden="true">⚙</span></button>
           <p id="entry-status" class="menu-note" role="status">Cargando el escenario…</p>
-          <div class="welcome-keys"><span><kbd>WASD</kbd> Moverte</span><span><kbd>E</kbd> Interactuar</span></div>
+          <div class="welcome-keys"><span><kbd>WASD</kbd> Moverte</span><span><kbd>E</kbd> Interactuar</span><span><kbd>P</kbd> Mascota</span></div>
         </div>
       </section>
       <section id="settings-view" hidden>
@@ -51,9 +56,15 @@
         </div>
         <div class="settings-panels">
           <section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile">
-            <div class="profile-card"><img src="/assets/peredo/avatar-man-down-idle.png" alt="Tu avatar" /><div><p class="menu-eyebrow">TU IDENTIDAD</p><h3 id="profile-display">Tu nombre</h3><p class="menu-note">Así te presentás en la oficina.</p></div></div>
+            <div class="profile-card"><span class="avatar-preview" aria-hidden="true"></span><div><p class="menu-eyebrow">TU IDENTIDAD</p><h3 id="profile-display">Tu nombre</h3><p class="menu-note">Así te presentás en la oficina.</p></div></div>
+            <div class="avatar-picker" role="group" aria-label="Cambiar avatar"></div>
+            <div class="wardrobe-actions">
+              <button type="button" class="edit-avatar pixel-button">Personalizar avatar</button>
+              <button type="button" class="edit-pet pixel-button" aria-label="Mi mascota"></button>
+            </div>
+            <p class="save-warning menu-note" role="status" hidden>El navegador no pudo guardar los diseños. Los cambios se mantienen hasta recargar.</p>
             <form id="profile-form" novalidate><label for="profile-name">Nombre</label><div class="name-row"><input id="profile-name" type="text" maxlength="24" autocomplete="nickname" aria-describedby="profile-message" /><button class="pixel-button" type="submit">Guardar</button></div><p id="profile-message" class="form-message" role="status"></p></form>
-            <div class="controls-card"><h3>Controles</h3><p><kbd>WASD</kbd> / flechas · Moverte <br><kbd>E</kbd> Interactuar · <kbd>Esc</kbd> Configuración</p><p class="menu-note">En táctil: arrastrá para moverte y tocá para interactuar.</p></div>
+            <div class="controls-card"><h3>Controles</h3><p><kbd>WASD</kbd> / flechas · Moverte <br><kbd>E</kbd> Interactuar · <kbd>P</kbd> Mascota · <kbd>Esc</kbd> Configuración</p><p class="menu-note">Arrastrá para moverte y tocá a tu mascota para jugar.</p></div>
             <button id="leave-office" class="pixel-button danger-button" type="button" hidden>Salir al inicio</button>
           </section>
           <section id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
@@ -86,6 +97,59 @@
         <p id="media-status" class="media-status" role="status" aria-live="polite">Cámara y micrófono apagados.</p>
         <div class="settings-footer"><span>Los cambios se aplican al instante.</span><button id="done-settings" class="pixel-button" type="button">Listo</button></div>
       </section>
+    </dialog>
+    <dialog id="pet-dialog" aria-labelledby="pet-title">
+      <div class="editor-header">
+        <div><p class="menu-eyebrow">PIXEL OFFICE</p><h2 id="pet-title">Mi mascota</h2></div>
+        <button id="pet-close" class="close-button" type="button" aria-label="Cerrar sin guardar">×</button>
+      </div>
+      <div class="pet-scene">
+        <div id="pet-picture"></div>
+        <span id="pet-caption" class="art-caption"></span>
+      </div>
+      <div class="pet-controls">
+        <div id="pet-choices" role="group" aria-label="Elegir mascota"></div>
+        <label id="pet-label">Nombre de tu mascota
+          <input id="pet-name" type="text" maxlength="16" autocomplete="off" />
+        </label>
+        <div id="pet-reactions" role="group" aria-label="Interactuar con tu mascota">
+          <button type="button" data-action="pet" class="pixel-button">Acariciar</button>
+          <button type="button" data-action="play" class="pixel-button">Jugar</button>
+          <button type="button" data-action="feed" class="pixel-button">Dar premio</button>
+        </div>
+        <p class="menu-note" id="pet-tip">Tocá a tu mascota o presioná P en la oficina para interactuar.</p>
+        <button id="pet-save" type="button" class="primary-button pixel-button">Guardar</button>
+      </div>
+    </dialog>
+    <dialog id="avatar-editor" aria-labelledby="editor-title">
+      <div class="editor-header">
+        <div><p class="menu-eyebrow">PIXEL OFFICE</p><h2 id="editor-title">Personalizá tu avatar</h2></div>
+        <label class="design-name">Nombre del diseño<input type="text" id="design-name" maxlength="16" autocomplete="off" /></label>
+        <button id="editor-close" class="close-button" type="button" aria-label="Cancelar y cerrar">×</button>
+      </div>
+      <div class="editor-main">
+        <div class="editor-preview">
+          <div class="editor-scene">
+            <canvas id="editor-sprite" width="24" height="36" aria-label="Vista previa del avatar"></canvas>
+          </div>
+          <div class="editor-turn">
+            <button id="turn-left" class="pixel-button" type="button" aria-label="Girar a la izquierda">←</button>
+            <button id="walk-preview" class="pixel-button" type="button" aria-pressed="false">Caminar</button>
+            <button id="turn-right" class="pixel-button" type="button" aria-label="Girar a la derecha">→</button>
+          </div>
+        </div>
+        <div class="editor-controls">
+          <div id="editor-tabs" role="group" aria-label="Partes del avatar"></div>
+          <div id="editor-parts"></div>
+        </div>
+      </div>
+      <div class="editor-actions">
+        <button id="editor-reset" class="pixel-button quiet-button" type="button">Restablecer</button>
+        <button id="editor-random" class="pixel-button" type="button">Al azar</button>
+        <button id="editor-remove" class="pixel-button danger-button" type="button" hidden>Eliminar</button>
+        <button id="editor-copy" class="pixel-button" type="button" hidden>Guardar copia</button>
+        <button id="editor-save" class="pixel-button primary-button" type="button">Guardar avatar</button>
+      </div>
     </dialog>
     <dialog id="board-dialog" aria-labelledby="board-title" aria-describedby="board-description">
       <div class="board-sidebar">
