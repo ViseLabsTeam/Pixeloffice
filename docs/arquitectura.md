@@ -1,6 +1,6 @@
 # Arquitectura actual — base espacial para la demo v2
 
-Actualizado el 2026-12-21. Describe implementación existente; los módulos futuros se rigen por [03](../03_TECNOLOGIAS_Y_ARQUITECTURA.md). I1 sigue pendiente de validación en dispositivo real.
+Actualizado el 2026-12-22. Describe la implementación existente. La comprobación en dispositivos físicos sigue pendiente.
 
 `apps/web/src/app` posee el ciclo de vida. Crea input, mundo local, caché, renderer y controles de medios; desmonta listeners, ResizeObserver, rAF, temporizador del tren, imágenes y pistas de captura al salir. Detiene el dibujo en segundo plano y programa el próximo cuadro del tren sin redibujar durante las pausas de 15 segundos. El límite visual es 30 FPS, con simulación basada en tiempo y subpasos de hasta dos unidades.
 
@@ -16,7 +16,7 @@ Actualizado el 2026-12-21. Describe implementación existente; los módulos futu
 
 `media/audio-mixer` crea Web Audio bajo demanda: micrófono → ganancia → medidor → MediaStream de salida; voces recibidas → ganancia de voces → altavoces; música → ganancia de música → altavoces. El micrófono nunca se conecta a los altavoces. Incluye un ambiente instrumental sintetizado y reproducción de archivos locales mediante URLs temporales que libera al reemplazarlos o salir de la aplicación. `connectParticipant` es el punto de conexión para el futuro transporte de llamadas; todavía no recibe participantes remotos. Ver [menú y configuración](menu-configuracion.md).
 
-`engine/world` es **una demostración local**, sin autoridad de permisos. Usa una escena fija de 1920×1080 y una caja de pies para resolver movimiento contra colliders definidos aparte del fondo PNG. Guarda localmente el estado limpio/marcado del pizarrón. Las estructuras de puertas y portales siguen disponibles en el contrato para etapas futuras, pero no se usan en esta oficina.
+`engine/world` usa una escena fija de 1920×1080 y una caja de pies para resolver movimiento contra obstáculos definidos aparte del fondo PNG. En sala el cliente predice el recorrido y `engine/live-room` vuelve a aplicar las entradas sin confirmar sobre la posición recibida del servidor. Las estructuras de puertas y portales siguen disponibles en el contrato y no se usan en este plano.
 
 `ui/board-panel` abre el editor por E/interacción cercana y la presentación desde el pizarrón o Configuración → Pantalla. `ui/drawing-surface` conserva un bitmap lógico transparente de 960×540 sobre fondo visual blanco, usa coordenadas de puntero transformadas desde CSS y no redimensiona el documento al cambiar la ventana. Lápiz/goma actúan con composición source-over/destination-out; líneas y figuras se previsualizan restaurando el estado anterior al arrastre. Historial acotado a ocho snapshots, compartido entre deshacer y rehacer, de unos 16 MiB en total más el documento y el trazo activo. La presencia de alfa determina `world.boardDirty` tras cada operación. Cerrar conserva el dibujo; salir al inicio o recargar lo descarta.
 
@@ -28,22 +28,26 @@ Actualizado el 2026-12-21. Describe implementación existente; los módulos futu
 
 El editor y el generador de PNG comparten el [molde de avatar](../apps/web/src/avatar/art.ts). El navegador compone el atlas personalizado al aplicar el diseño y reutiliza los mismos recortes, pivote y tiempos que en los modelos iniciales. El motor calcula el contacto por eje con la caja de los pies y permite deslizarse en diagonal. Cada fila de sillas laterales tiene su propia profundidad.
 
-`apps/api` usa Fastify con límites de payload y validación de parámetros. Expone únicamente salud y el manifest público. Los contratos de comando propuestos son comprobados en pruebas, pero aún no existe un endpoint WS. No hay persistencia, login simulado, roles locales ni tokens multimedia.
+## Salas temporales
+
+Fastify expone salud, el mapa público y el WebSocket `/office/live`. En desarrollo y vista previa, Vite carga la misma implementación de salas. Nginx reenvía las conexiones de la demo a la API. Una sala vive en un único proceso. Se comprueba el origen del navegador antes de aceptar el socket.
+
+El enlace lleva la invitación en el fragmento. El servidor genera un identificador y una credencial individual que el navegador conserva en `sessionStorage`. Solo se envía al incorporarse o reconectarse. Cada conexión queda vinculada a una sala y a un participante. Las acciones discretas llevan un contador para descartar repeticiones. Las posiciones llevan su propia secuencia y se agrupan cada 50 ms cuando cambian. El servidor aplica la geometría del mapa y limita el tiempo de movimiento al transcurrido.
+
+Cada sala admite diez personas, incluidas reservas de 30 segundos tras perder conexión. Una salida explícita libera la plaza y las tareas asignadas. La última salida cierra la sala. El límite de duración es de cuatro horas. El proceso admite 48 salas y 256 conexiones. Cada socket acepta mensajes de hasta 4 KiB, 90 paquetes y diez acciones discretas por segundo.
+
+El estado compartido incluye los últimos 60 mensajes, 40 tareas, 20 referencias a archivos y un [pizarrón](pizarron-presentacion.md). Se valida la revisión antes de editar una tarea. El navegador solo consulta GitHub por pedido del usuario, sin credenciales y sin enviar la invitación. Se reconstruyen los destinos compartidos desde rutas admitidas para Docs, Sheets, Slides y GitHub. No se publican medios, archivos locales ni el dibujo individual.
 
 ## Límites para los siguientes módulos
 
 | Módulo futuro | Responsabilidad y condición de entrada |
 | --- | --- |
-| API sessions/presence | Acceso sin cuenta, enlace de sesión, credencial temporal, diez plazas, reconexión y expiración en memoria |
-| API realtime/world | Conexión validada por sesión, una presencia por credencial, epoch, límites y autoridad espacial con geometría compartida |
-| Web realtime | Predicción/ACK, reconexión y descarte de eventos de otra epoch/mapVersion |
+| API realtime/world | Resolver puertas, portales y audiencias cuando la plantilla tenga más de un ambiente |
 | Web/API media | SFU recomendada: LiveKit bajo demanda, audiencia por ambiente/proximidad, cámara/mic/pantalla independientes y revocación efectiva |
-| Web/API chat/whiteboard | Chat y trazos temporales del ambiente, lápiz/goma, limpio/sucio en mapa y presentación en panel |
-| Web computers | Panel de enlaces HTTPS externos a Google Workspace configurados en la plantilla |
 | Web/API games | Snake con montaje/desmontaje y Pong autoritativo, sin economía inferida |
 
 Estos módulos se incorporarán con implementación y pruebas en I2–I4. No se agregan SDKs sin uso a I1. Cuentas, equipos, horarios, PostgreSQL, OAuth/APIs de Google, catálogo comercial y editor quedan fuera del plan; no hay I5 de esta entrega.
 
-Los tipos de dominio expresan ahora participantes y sesiones temporales, pero no implementan el servicio ni hacen efectivo el límite de diez. El esquema del mapa incluye los dos estados oficiales del pizarrón y su transformación compartida; todavía necesita ampliarse para máscaras de ropa, bloqueos acústicos e interacciones definitivas de 08.
+El esquema del mapa incluye los dos estados del pizarrón y su transformación compartida. Los bloqueos acústicos están pendientes.
 
 La pre-alpha vive aislada en `legacy/pre-alpha`; el nuevo grafo de imports no incluye PeerJS, BroadcastChannel, Tailwind CDN ni los antiguos handlers.

@@ -1,5 +1,8 @@
 import { type Companion, petFeet } from '../engine/companion';
 import { drawPet } from './pet';
+import { avatarCanvas } from '../avatar/atlas';
+import { directions, frameWidth, frameHeight } from '../avatar/art';
+import type { Member } from '@pixel-office/contracts';
 import { type Point, assetById, isBehindObject, objectRect, spriteRect, worldRect, type Direction, type MapBundle, type Scene, type SceneObject } from '@pixel-office/contracts';
 import { type LocalWorld } from '../engine/world';
 import { type AssetCache } from './assets';
@@ -12,6 +15,32 @@ export class Renderer {
   private animationDirection: Direction | undefined;
   private animationTime=0;
   customAtlas?: HTMLCanvasElement;
+  peers:Member[]=[];
+  sharing=false;
+  private sheets=new Map<string,{signature:string;canvas:HTMLCanvasElement}>();
+  private tag(name:string,feet:Point,self=false){
+    const ctx=this.context;
+    ctx.save();
+    ctx.font='bold 17px monospace';ctx.textAlign='center';
+    const width=Math.min(224,Math.ceil(ctx.measureText(name).width)+22);
+    const x=Math.round(feet.x-width/2),y=Math.round(feet.y-168);
+    ctx.fillStyle='#10222dea';ctx.fillRect(x,y,width,29);
+    ctx.fillStyle=self?'#f4bc7c':'#a1dfb8';ctx.fillRect(x,y+27,width,3);
+    ctx.fillText(name,x+width/2,y+20,width-12);
+    ctx.restore();
+  }
+  private drawPeer(member:Member){
+    const signature=JSON.stringify(member.look);
+    let sheet=this.sheets.get(member.id);
+    if(sheet?.signature!==signature){
+      sheet={signature,canvas:avatarCanvas(member.look)};
+      this.sheets.set(member.id,sheet);
+    }
+    const frame=member.moving?1+Math.floor(performance.now()/145)%2:0;
+    const area=spriteRect(this.map,this.map.avatar.models[0]!.views[member.direction],member.position);
+    this.context.drawImage(sheet.canvas,frameWidth*frame,frameHeight*directions.indexOf(member.direction),
+      frameWidth,frameHeight,Math.round(area.x),Math.round(area.y),area.width,area.height);
+  }
   private trainEpoch: number | undefined;
   constructor(private readonly canvas:HTMLCanvasElement,private readonly map:MapBundle,private readonly cache:AssetCache){
     const context=canvas.getContext('2d');
@@ -165,8 +194,11 @@ export class Renderer {
       source.x,source.y,source.width,source.height,Math.round(avatarRect.x),Math.round(avatarRect.y),avatarRect.width,avatarRect.height)}];
     if(pet){
       actors.push({feet:pet.position,paint:()=>drawPet(context,pet)});
-      actors.sort((a,b)=>a.feet.y-b.feet.y);
     }
+    for(const key of this.sheets.keys())if(!this.peers.some(m=>m.id===key))this.sheets.delete(key);
+    for(const peer of this.peers)actors.push({feet:peer.position,paint:()=>this.drawPeer(peer)});
+    actors.sort((a,b)=>a.feet.y-b.feet.y);
+    this.canvas.dataset.peers=String(this.peers.length);
     this.canvas.dataset.pet=pet?.config.kind??'none';
     this.canvas.dataset.petAction=pet?.action??'';
     this.canvas.dataset.petX=pet?String(pet.position.x):'';
@@ -182,6 +214,8 @@ export class Renderer {
       actor.paint();
     }
     for(const object of remaining)this.drawObject(object);
+    for(const peer of this.peers)this.tag(peer.name,peer.position);
+    if(this.sharing)this.tag(world.displayName+' · vos',position,true);
     this.drawDebugGeometry(scene,world);
     return nextTrainFrameMs;
   }

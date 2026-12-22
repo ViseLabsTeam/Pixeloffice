@@ -9,7 +9,7 @@
   </head>
   <body>
     <main aria-label="Oficina Pixel Office">
-      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e p r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
+      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e t p r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
     </main>
     <div class="sr-only">
       <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. P abre las opciones de tu mascota. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
@@ -19,6 +19,88 @@
     <button id="open-settings" class="pixel-gear" type="button" aria-label="Abrir configuración" title="Configuración · Esc" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 0h4v3h2V1h2v3h2v6h-3v2h2v2h-3v2H6v-3H4v2H2v-3H0V6h3V4H1V2h3v2h2zm0 6v4h4V6z" fill="currentColor" fill-rule="evenodd"/></svg>
     </button>
+    <button id="work-open" type="button" class="work-hud" hidden aria-haspopup="dialog" title="Abrir el espacio de trabajo · T">
+      <svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 0h18v12h-8v2h4v2H5v-2h4v-2H1zm2 2v8h14V2z" fill-rule="evenodd"/><path d="M5 4h2v2h2v1H7v2H5V7h1V6H5zm5 3h5v2h-5z"/></svg>
+      <span id="work-label">Equipo</span><span id="work-badge" hidden></span>
+    </button>
+    <button id="desk-prompt" class="work-hud" type="button" hidden></button>
+    <dialog id="work" aria-labelledby="work-title">
+      <header>
+        <div><p class="menu-eyebrow" id="work-context">PIXEL OFFICE</p><h2 id="work-title">Espacio de trabajo</h2></div>
+        <button type="button" class="close-button" id="work-close" aria-label="Cerrar espacio de trabajo">×</button>
+      </header>
+      <nav aria-label="Herramientas de trabajo">
+        <button data-pane="chat">Sala <span id="presence-count"></span></button>
+        <button data-pane="tasks">Tareas</button>
+        <button data-pane="files">Archivos</button>
+        <button data-pane="code">Código</button>
+      </nav>
+      <div id="work-scroll">
+        <section id="room-intro">
+          <h3 id="room-title">Trabajá con tu equipo</h3>
+          <p id="room-intro-text"></p>
+          <div class="work-row">
+            <button type="button" class="pixel-button primary-button" id="room-create">Crear sala</button>
+            <button type="button" class="pixel-button" id="room-retry" hidden>Reintentar</button>
+          </div>
+        </section>
+        <section id="pane-chat">
+          <div class="work-row">
+            <button class="pixel-button primary-button" type="button" id="copy-invite">Copiar invitación</button>
+            <button class="pixel-button quiet-button" type="button" id="exit-room">Salir de la sala</button>
+          </div>
+          <input readonly aria-label="Enlace de invitación" id="invite-url" hidden/>
+          <p class="work-note">Hasta 10 personas con el enlace. El contenido de la sala es temporal.</p>
+          <div id="members" aria-label="Participantes"></div>
+          <button id="room-board" class="pixel-button quiet-button" type="button">Abrir pizarrón compartido ↗</button>
+          <h3>Chat de la sala</h3>
+          <div id="messages" role="log" aria-label="Mensajes"></div>
+          <form id="chat-form" class="work-row">
+            <input id="chat-input" aria-label="Mensaje" placeholder="Escribí un mensaje…" autocomplete="off" maxlength="350" required/>
+            <button class="pixel-button primary-button">Enviar</button>
+          </form>
+        </section>
+        <section id="pane-tasks" hidden>
+          <form id="task-form" class="work-row">
+            <input id="task-input" aria-label="Nueva tarea" placeholder="Nueva tarea para el equipo" maxlength="110" required/>
+            <button class="pixel-button primary-button">Agregar</button>
+          </form>
+          <div class="work-row task-heading"><h3>Tablero de la sala</h3><span id="task-total"></span></div>
+          <div id="task-meter"><div></div></div>
+          <div id="tasks"></div>
+        </section>
+        <section id="pane-files" hidden>
+          <h3>Google Workspace</h3>
+          <p class="work-note">Creá un archivo en tu cuenta de Google. Se abre en otra pestaña.</p>
+          <div class="google-apps">
+            <a href="https://docs.google.com/document/create" target="_blank" rel="noopener noreferrer"><i></i>Docs</a>
+            <a href="https://docs.google.com/spreadsheets/create" target="_blank" rel="noopener noreferrer"><i></i>Sheets</a>
+            <a href="https://docs.google.com/presentation/create" target="_blank" rel="noopener noreferrer"><i></i>Slides</a>
+          </div>
+          <a class="drive-link" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer">Abrir mi Drive ↗</a>
+          <h3>Enlaces de la sala</h3>
+          <p class="work-note" id="file-note"></p>
+          <form id="share-form">
+            <input id="file-name" placeholder="Título del enlace" aria-label="Título del enlace" required maxlength="70"/>
+            <input id="file-url" type="url" placeholder="https://docs.google.com/…" aria-label="Enlace de Google o GitHub" required maxlength="1024"/>
+            <button class="pixel-button primary-button">Compartir con la sala</button>
+          </form>
+          <div id="resources"></div>
+        </section>
+        <section id="pane-code" hidden>
+          <h3>GitHub</h3>
+          <p class="work-note">Consultá un repositorio público o pegá el enlace de un issue o PR. Solo se comparte lo que agregues al tablero.</p>
+          <form id="repo-form" class="work-row">
+            <input id="repo-input" placeholder="organización/repo o enlace" aria-label="Repositorio público o enlace a un issue o PR" required maxlength="300" spellcheck="false"/>
+            <button class="pixel-button primary-button">Consultar</button>
+          </form>
+          <div class="work-row" id="repo-links"></div>
+          <p class="work-note" id="repo-status" role="status"></p>
+          <div id="issues"></div>
+        </section>
+      </div>
+      <footer><span id="work-state"></span><span id="work-feedback" role="status"></span></footer>
+    </dialog>
     <dialog id="office-menu" aria-labelledby="menu-title">
       <section id="welcome-view">
         <div class="welcome-art" aria-hidden="true">
@@ -39,6 +121,7 @@
             <input id="entry-name" name="displayName" type="text" autocomplete="nickname" maxlength="24" placeholder="Tu nombre" aria-describedby="entry-error" />
             <p id="entry-error" class="form-message" role="alert"></p>
             <button id="enter-office" class="pixel-button primary-button" type="submit" disabled>Preparando oficina… <span aria-hidden="true">→</span></button>
+            <button id="create-room" class="pixel-button" type="submit" disabled>Crear sala con equipo</button>
           </form>
           <button id="welcome-settings" class="pixel-button quiet-button" type="button">Configuración <span aria-hidden="true">⚙</span></button>
           <p id="entry-status" class="menu-note" role="status">Cargando el escenario…</p>

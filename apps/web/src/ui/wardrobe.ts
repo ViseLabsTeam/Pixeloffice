@@ -8,7 +8,7 @@ import { collectionKey, loadCollection, saveCollection, shortName, type SavedAva
 import { AvatarEditor } from './avatar-editor';
 
 interface Callbacks {
-  select:(model:AvatarModel,atlas?:HTMLCanvasElement)=>void;
+  select:(model:AvatarModel,look:Appearance,atlas?:HTMLCanvasElement)=>void;
   pet:(config:PetConfig,action?:PetAction)=>void;
   blocked:(on:boolean)=>void;
 }
@@ -120,7 +120,7 @@ export class Wardrobe {
     const look=custom?.look??models.find(m=>m.id===base.avatarId)!.look;
     for(const node of document.querySelectorAll('.avatar-preview'))node.replaceChildren(portrait(look));
     document.querySelector('.art-caption')!.textContent=custom?.name??base.label;
-    this.callbacks.select(base,custom?avatarCanvas(look):undefined);
+    this.callbacks.select(base,look,custom?avatarCanvas(look):undefined);
   }
 
   private setupPet(signal:AbortSignal){

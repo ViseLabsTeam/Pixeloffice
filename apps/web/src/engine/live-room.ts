@@ -1,0 +1,165 @@
+import {
+  applyDrawing, blankPaper, invitePattern, maxChat, move, roomPath, type ClientEvent, type Point, type Profile,
+  type RoomData, type ServerEvent, type Step
+} from '@pixel-office/contracts';
+import { demoMap } from '@pixel-office/contracts/demo';
+import type { LocalWorld } from './world';
+
+const empty=():RoomData=>({members:[],messages:[],tasks:[],files:[],paper:blankPaper()});
+const reservationKey='pixel-office.reconnect';
+const fromLink=()=>location.hash.startsWith('#sala=')?location.hash.slice(6):'';
+type Hooks={
+  world:()=>LocalWorld;
+  profile:()=>Profile;
+  redraw:()=>void;
+  update:(event:string)=>void;
+  notice:(text:string)=>void;
+};
+export class LiveRoom {
+  data=empty();
+  id='';
+  invite=fromLink();
+  state:'solo'|'connecting'|'online'|'retrying'|'failed'='solo';
+  reason='';
+  private token='';
+  private socket?:WebSocket;
+  private retry=0;
+  private deadline=0;
+  private watchdog=0;
+  private seq=0;
+  private requestId=0;
+  private pending:Step[]=[];
+  private wasMoving=false;
+  constructor(private hooks:Hooks){}
+  get online(){return this.state==='online';}
+  get link(){return location.origin+location.pathname+'#sala='+this.invite;}
+  private remember(){
+    try{
+      if(this.token)sessionStorage.setItem(reservationKey,JSON.stringify([this.invite,this.token]));
+      else sessionStorage.removeItem(reservationKey);
+    }catch{/* In-memory reconnection still works with storage disabled. */}
+  }
+  start(invite:string){
+    this.leave();
+    this.invite=invite;
+    if(invite&&!invitePattern.test(invite)){this.fail('La invitación no es válida.');return;}
+    if(invite){
+      try{
+        const saved=JSON.parse(sessionStorage.getItem(reservationKey)??'null');
+        if(saved?.[0]===invite&&typeof saved[1]==='string')this.token=saved[1];
+      }catch{/* Ignore a broken or unavailable reservation. */}
+    }
+    this.connect();
+  }
+  private connect(){
+    this.state=this.deadline?'retrying':'connecting';
+    this.hooks.update('state');
+    const url=new URL(roomPath,location.href);
+    url.protocol=location.protocol==='https:'?'wss:':'ws:';
+    const socket=this.socket=new WebSocket(url);
+    this.watchdog=window.setTimeout(()=>socket.close(),6500);
+    socket.onopen=()=>{
+      if(this.socket!==socket)return;
+      const hello:ClientEvent={type:'enter',invite:this.invite,token:this.token,
+        map:demoMap.mapVersion,profile:this.hooks.profile()};
+      socket.send(JSON.stringify(hello));
+    };
+    socket.onmessage=event=>{
+      if(this.socket===socket)this.receive(JSON.parse(event.data) as ServerEvent);
+    };
+    socket.onclose=()=>{
+      if(this.socket!==socket)return;
+      clearTimeout(this.watchdog);
+      if(!this.token)return this.fail('No se pudo conectar a la sala. Podés reintentar o seguir en solitario.');
+      this.deadline||=Date.now()+30_000;
+      if(Date.now()>this.deadline)return this.fail('Se perdió la conexión con la sala.');
+      this.state='retrying';this.hooks.update('state');
+      this.retry=window.setTimeout(()=>this.connect(),1200);
+    };
+  }
+  send(event:ClientEvent){
+    if(!this.online||this.socket?.readyState!==WebSocket.OPEN)return false;
+    const packet=event.type==='step'||event.type==='leave'?event:{...event,requestId:++this.requestId};
+    this.socket.send(JSON.stringify(packet));
+    return true;
+  }
+  setProfile(){
+    if(this.online)this.send({type:'profile',profile:this.hooks.profile()});
+  }
+  step(vector:Point,dt:number){
+    if(!this.online)return;
+    const moving=!!(vector.x||vector.y);
+    if(!moving&&!this.wasMoving)return;
+    this.wasMoving=moving;
+    if(this.pending.length>100){this.socket?.close();return;}
+    const event:Step={type:'step',x:vector.x,y:vector.y,seq:++this.seq,dt};
+    if(this.send(event))this.pending.push(event);
+  }
+  private place(point:Point){
+    const world=this.hooks.world();
+    if(Math.hypot(point.x-world.position.x,point.y-world.position.y)<0.01)return;
+    world.position={...point};
+    if(world.companion)world.setPet(world.companion.config);
+  }
+  private receive(event:ServerEvent){
+    switch(event.type){
+      case 'closed':this.fail(event.message);return;
+      case 'error':this.hooks.notice(event.message);return;
+      case 'joined':{
+        clearTimeout(this.watchdog);this.deadline=0;
+        this.state='online';this.data=event.data;this.invite=event.invite;
+        this.id=event.id;this.token=event.token;this.remember();
+        this.requestId=event.requestId;
+        history.replaceState(null,'',this.link);
+        const me=this.data.members.find(m=>m.id===this.id)!;
+        this.pending=[];this.wasMoving=false;this.seq=me.seq;
+        this.place(me.position);this.hooks.world().direction=me.direction;
+        break;
+      }
+      case 'motion':{
+        for(const pose of event.poses){
+          const member=this.data.members.find(m=>m.id===pose.id);
+          if(!member)continue;
+          Object.assign(member,pose);
+          if(pose.id===this.id){
+            this.pending=this.pending.filter(item=>item.seq>pose.seq);
+            const world=this.hooks.world();
+            // Replay unacknowledged inputs on top of the authoritative footprint.
+            let predicted=pose.position;
+            for(const step of this.pending)predicted=move(demoMap,world.scene,predicted,step,step.dt,world.colliders);
+            this.place(predicted);
+          }
+        }
+        this.hooks.redraw();return;
+      }
+      case 'drawing':applyDrawing(this.data.paper,event.change);break;
+      case 'roster':this.data.members=event.members;break;
+      case 'message':
+        this.data.messages.push(event.message);
+        if(this.data.messages.length>maxChat)this.data.messages.shift();
+        break;
+      case 'tasks':this.data.tasks=event.tasks;break;
+      case 'files':this.data.files=event.files;break;
+    }
+    this.hooks.update(event.type);this.hooks.redraw();
+  }
+  private disconnect(){
+    clearTimeout(this.retry);clearTimeout(this.watchdog);
+    this.socket?.close();this.socket=undefined;
+    this.deadline=0;this.pending=[];this.wasMoving=false;
+    this.token='';this.id='';this.data=empty();
+  }
+  private fail(message:string){
+    this.disconnect();this.remember();this.state='failed';this.reason=message;
+    this.hooks.update('state');this.hooks.redraw();
+  }
+  leave(){
+    if(this.state!=='solo'){
+      this.send({type:'leave'});this.disconnect();this.remember();
+    }
+    this.invite='';this.state='solo';this.reason='';
+    if(location.hash.startsWith('#sala='))history.replaceState(null,'',location.pathname+location.search);
+    this.hooks.update('state');this.hooks.redraw();
+  }
+  destroy(){this.disconnect();}
+}

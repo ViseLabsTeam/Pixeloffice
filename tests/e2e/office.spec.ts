@@ -29,7 +29,8 @@ test('oficina a pantalla completa, cuatro direcciones y cámara al redimensionar
     expect(size.cameraY+size.viewHeight).toBeLessThanOrEqual(1080.001);
   };
   await checkScreen();
-  await expect(page.locator('header, aside, footer, dialog[open], button:visible:not(#open-settings)')).toHaveCount(0);
+  await expect(page.locator('header:visible, aside:visible, footer:visible, dialog[open], button:visible:not(#open-settings,#work-open)')).toHaveCount(0);
+  await expect(page.locator('#work-open')).toBeVisible();
   await page.screenshot({path:`test-results/fullscreen-${info.project.name}.png`});
   const bitmapWidth=await page.locator('#world').evaluate(node=>(node as HTMLCanvasElement).width);
   await page.setViewportSize(info.project.name==='desktop'?{width:1100,height:800}:{width:844,height:390});

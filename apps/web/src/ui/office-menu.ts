@@ -10,6 +10,7 @@ function element<T extends HTMLElement>(id:string):T {
 }
 type Tab='profile'|'audio'|'camera'|'screen'|'music';
 interface MenuCallbacks {
+  enter:(shared:boolean)=>void;
   nameChanged:(name:string)=>void;
   blocked:(blocked:boolean)=>void;
   leave:()=>void;
@@ -36,6 +37,7 @@ export class OfficeMenu {
       if(!name)return;
       this.saveName(name);this.entered=true;
       element('open-settings').hidden=false;this.close();
+      this.callbacks.enter(event.submitter?.id==='create-room'||(!event.submitter&&location.hash.startsWith('#sala=')));
     },options);
     element('profile-form').addEventListener('submit',event=>{
       event.preventDefault();const name=this.validateName('profile-name','profile-message');
@@ -102,9 +104,15 @@ export class OfficeMenu {
   start(){this.showWelcome();}
   setReady(ready:boolean){
     this.ready=ready;
+    const invitation=location.hash.startsWith('#sala=');
+    if(invitation)element('enter-office').before(element('create-room'));
+    else element('enter-office').after(element('create-room'));
+    element('create-room').toggleAttribute('data-invite',invitation);
+    element<HTMLButtonElement>('create-room').disabled=!ready;
+    element('create-room').textContent=invitation?'Unirme a la sala →':'Crear sala con equipo';
     element<HTMLButtonElement>('enter-office').disabled=!ready;
-    element('enter-office').textContent=ready?'Entrar a la oficina →':'Preparando oficina…';
-    element('entry-status').textContent=ready?'Todo listo. Entrá a tu ritmo.':'Cargando el escenario…';
+    element('enter-office').textContent=ready?(invitation?'Entrar a solas':'Entrar a la oficina →'):'Preparando oficina…';
+    element('entry-status').textContent=ready?(invitation?'Recibiste una invitación. Elegí «Unirme a la sala» para entrar.':'Podés explorar a solas o invitar a tu equipo.'):'Cargando el escenario…';
   }
   setError(message:string){element('entry-status').textContent=message;}
   private validateName(inputId:string,messageId:string){

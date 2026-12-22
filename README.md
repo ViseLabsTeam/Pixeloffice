@@ -2,7 +2,7 @@
 
 Demo de portafolio de **Vice Labs** con Canvas 2D y TypeScript. Objetivo final: oficina fija, acceso sin cuenta y sesiones temporales de hasta diez participantes, según las especificaciones [00–08 v2](00_LEEME.md).
 
-La aplicación ofrece un **recorrido individual por una oficina de pixel art**. Elegí a Bruno, Vera, Milo o Iris. Cada personaje tiene cuatro direcciones y pasos animados. La sala incluye un café con sillón, cuatro puestos de trabajo y una mesa de reuniones junto al pizarrón interactivo. El tren cruza los ventanales de derecha a izquierda.
+Podés explorar la oficina de pixel art a solas o crear una [sala temporal para diez personas](capturas/equipo.png). Elegí a Bruno, Vera, Milo o Iris. Cada personaje tiene cuatro direcciones y pasos animados. La sala incluye un café con sillón, cuatro puestos de trabajo y una mesa de reuniones junto al pizarrón interactivo. El tren cruza los ventanales de derecha a izquierda.
 
 [Ver la oficina](capturas/estudio.png) · [Comparar los avatares](capturas/avatares.png) · [Ajustar el mapa](docs/ajuste-mapa-oficina.md)
 
@@ -10,7 +10,14 @@ La aplicación ofrece un **recorrido individual por una oficina de pixel art**. 
 
 En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. Dentro de la oficina, tocá a tu mascota o pulsá **P** para [acariciarla](capturas/caricia.png), jugar o darle un premio.
 
-La presentación de pantalla es local. Sesiones compartidas, chat, transmisión de medios entre personas, sincronización de trazos, accesos a Google Workspace, Snake y Pong siguen pendientes.
+## Trabajar con otras personas
+
+1. Elegí **Crear sala con equipo** y **Copiar invitación**. Para probar en una misma máquina, abrí el enlace en otra pestaña y elegí **Unirme a la sala**. Un enlace de localhost o 127.0.0.1 solo funciona en esa computadora. Para usar varios dispositivos todos necesitan acceso al mismo servidor.
+2. Abrí **Equipo** o pulsá **T**. En [Sala](capturas/sala.png) se ven las personas, el chat y el pizarrón compartido. En [Tareas](capturas/tareas.png) podés agregar, tomar, soltar, terminar, reabrir y eliminar tareas terminadas.
+3. En cualquiera de las cuatro computadoras usá **E** o el botón que aparece al acercarte. [Archivos](capturas/archivos.png) abre Docs, Sheets, Slides y Drive en otra pestaña. Se pueden compartir enlaces a documentos y repositorios en la sala. Cada servicio mantiene sus propios permisos.
+4. En **Código** escribí `organización/repositorio` para consultar hasta diez issues y PR públicos recientes de GitHub, o pegá directamente el enlace a un issue o PR. **Agregar al tablero** crea una tarea en la sala. Terminarla no modifica GitHub.
+
+Quien tenga el enlace puede entrar y ver el contenido mientras haya plazas. La sala se elimina al salir todos, al vencer las reservas de reconexión, a las cuatro horas o al reiniciar el servidor. Cámara, micrófono, presentación de pantalla y mascota permanecen locales. La transmisión de medios, Snake y Pong siguen pendientes.
 
 Cuentas, equipos persistentes, horarios, OAuth/APIs de Google, editor de mapas y tienda están fuera del alcance. Ver [inventario y faltantes de arte](docs/assets.md).
 
@@ -39,9 +46,9 @@ Los diseños, la selección y la mascota se guardan en `localStorage` hasta que 
 
 Acercarse al pizarrón y pulsar **E** o tocar el escenario. Incluye lápiz, goma, línea, rectángulo, elipse, relleno de figuras, paleta, color personalizado y grosor. **Deshacer / Rehacer** conservan las últimas ocho operaciones; **Limpiar** también puede deshacerse. **Guardar PNG** descarga el dibujo con fondo blanco.
 
-El documento se conserva al cerrar el panel y al volver al punto de entrada. Se descarta al salir al menú inicial o recargar la página. El sprite del mapa sólo cambia entre limpio y sucio; el dibujo y la presentación se muestran en el panel. [Funcionamiento y archivos](docs/pizarron-presentacion.md).
+Al entrar en una sala se muestra el pizarrón compartido sin publicar el dibujo individual. Cada trazo se envía al soltar el puntero. Si el último trazo es tuyo, podés deshacerlo. **Limpiar** pide confirmación y borra el lienzo para toda la sala. Al salir de la sala vuelve tu dibujo individual. Salir al inicio o recargar descarta el dibujo individual. [Funcionamiento y archivos](docs/pizarron-presentacion.md).
 
-API inicial opcional en otra terminal: `npm run dev:api`. Expone `http://127.0.0.1:3001/healthz` y `/maps/demo-v6/manifest`. Sólo contiene el mapa público de prueba; aún no autentica ni sincroniza usuarios.
+En desarrollo Vite inicia las salas junto con la web. Para probar la API por separado, `npm run dev:api` expone `http://127.0.0.1:3001/healthz`, `/maps/demo-v6/manifest` y el WebSocket `/office/live`. Cada proceso mantiene sus propias salas.
 
 ## Verificar
 
@@ -57,17 +64,13 @@ Para inspeccionar geometría durante desarrollo, abrir `http://127.0.0.1:5173/?d
 
 ## Docker y pruebas de usuario
 
-```sh
-docker compose up --build -d
-```
-
-Frontend: `http://localhost:8080`. API opcional: `docker compose --profile api up --build -d`. Los puertos se configuran con `.env.example`. Vercel apunta a `apps/web/dist`. El estado observado de la publicación del 4 de octubre está en [00](00_LEEME.md); estos comandos no acreditan que los cambios locales estén desplegados.
+La demo local usa el monitor OfficeDocker. La web en `http://localhost:8080` dirige las conexiones de sala a la API por Nginx. Los puertos se configuran con `.env.example`. Una publicación estática de `apps/web/dist` admite el recorrido individual y necesita un servidor WebSocket en el mismo origen para las salas.
 
 ## Estructura
 
 ```text
 apps/web/              Vite, DOM, Canvas, input y ciclo de vida
-apps/api/              Fastify; salud y manifest público de I1
+apps/api/              Fastify, mapa público y salas WebSocket en memoria
 packages/contracts/    Dominio, protocolos, JSON Schema, geometría y mapa de prueba
 tests/                 Pruebas unitarias, API y navegador
 scripts/               Validación, generación de pixel art y servidor legacy

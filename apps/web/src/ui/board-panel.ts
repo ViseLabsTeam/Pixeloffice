@@ -1,4 +1,5 @@
 import './board.css';
+import type { LiveRoom } from '../engine/live-room';
 import { type ScreenShare } from '../media/screen-share';
 import { DrawingSurface, type DrawingTool } from './drawing-surface';
 
@@ -79,6 +80,12 @@ export class BoardPanel {
   }
   get isOpen(){return this.dialog.open;}
   get dirty(){return this.drawing.dirty;}
+  sync(room?:LiveRoom){
+    this.drawing.sync(room);
+    element('board-description').textContent=room?
+      'Compartido con la sala. Podés deshacer el último trazo si es tuyo. La pantalla sigue siendo local.':
+      'Tu dibujo es individual y se conserva al cerrar este panel.';
+  }
   open(tab:Tab='draw'){
     if(this.destroyed)return;
     if(!this.isOpen){this.previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;this.callbacks.blocked(true);this.dialog.showModal();}
@@ -108,7 +115,7 @@ export class BoardPanel {
     for(const button of this.dialog.querySelectorAll<HTMLButtonElement>('[data-drawing-color]'))button.setAttribute('aria-pressed',String(button.dataset.drawingColor===this.drawing.color));
     element<HTMLButtonElement>('board-undo').disabled=!this.drawing.canUndo;
     element<HTMLButtonElement>('board-redo').disabled=!this.drawing.canRedo;
-    element<HTMLButtonElement>('board-clear').disabled=!this.drawing.dirty;
+    element<HTMLButtonElement>('board-clear').disabled=!this.drawing.canClear;
     element<HTMLInputElement>('board-fill').disabled=!['rectangle','ellipse'].includes(this.drawing.tool);
     element('board-canvas').dataset.tool=this.drawing.tool;
     element('board-document-state').textContent=this.drawing.dirty?'Con dibujos':'Lienzo limpio';
