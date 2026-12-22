@@ -24,8 +24,8 @@ const backFaces={
 
 const sprites=new Map<string,HTMLCanvasElement>();
 const ink='#29233d';
-function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boolean,happy:boolean){
-  const key=[kind,direction,phase,walk,happy].join('-');
+function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boolean,happy:boolean,sleeping=false){
+  const key=[kind,direction,phase,walk,happy,sleeping].join('-');
   const existing=sprites.get(key);
   if(existing)return existing;
   const canvas=document.createElement('canvas');
@@ -43,6 +43,19 @@ function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boo
     }
   };
   if(kind==='none')return canvas;
+  if(sleeping){
+    const breath=phase===1||phase===2?1:0;
+    paint(0,11-breath,[
+      '....#########...','..##ooooocooo##.','.#ocoooocooocoo#','#ocoooocoooocoo#',
+      '#ccoooooooowwww#','#cooooooowwwwww#','.#ccoooowwwwwww#','..#############.'
+    ]);
+    paint(10,6,faces[kind]);
+    for(const x of [12,19])paint(x,13,['www','###']);
+    paint(1,15,['.####.........','#wwcoo##.....#','#wwcoooo#####o','.##cccccoooooo','...###########']);
+    paint(11,17,['.###..###.','#www##www#','##########']);
+    sprites.set(key,canvas);
+    return canvas;
+  }
   const side=direction==='left'||direction==='right';
   const back=direction==='up';
   const bob=walk&&phase%2?1:0;
@@ -103,8 +116,16 @@ export function drawPet(ctx:CanvasRenderingContext2D,pet:Companion) {
   ctx.save();
   ctx.fillStyle='#35264455';
   ctx.fillRect(x-31,y-6,62,9);ctx.fillRect(x-24,y-9,48,15);
-  const sheet=sprite(pet.config.kind,direction,phase,walking,action==='pet');
+  const sheet=sprite(pet.config.kind,direction,phase,walking,action==='pet',pet.sleeping);
   ctx.drawImage(sheet,x-48,y-80-jump+nod,96,88);
+  if(pet.sleeping){
+    const top=y-76-phase*4;
+    ctx.fillStyle='#29233d';
+    ctx.fillRect(x+17,top-3,26,26);
+    ctx.fillStyle='#fff3d4';
+    for(let i=0;i<5;i++)ctx.fillRect(x+20+(4-i)*4,top+i*4,4,4);
+    ctx.fillRect(x+20,top,20,4);ctx.fillRect(x+20,top+16,20,4);
+  }
   if(action){
     const bob=Math.round(Math.sin(t*6)*2)*4;
     if(action==='play')effect(ctx,action,x-16+Math.round(Math.sin(t*5)*9)*4,y-125-jump);

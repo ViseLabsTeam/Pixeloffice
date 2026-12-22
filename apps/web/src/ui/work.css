@@ -21,7 +21,7 @@
 #work h2,#work h3,#work p {margin:0;}
 #work h2 {font-size:22px;letter-spacing:-.65px;line-height:1.3;margin-top:4px;}
 #work h3 {font-size:15px;}
-#work nav {display:grid;grid-template-columns:repeat(4,1fr);background:#0e242e;padding:5px;gap:4px;}
+#work nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#0e242e;padding:5px;gap:4px;}
 #work nav button {font:inherit;font-size:12px;font-weight:bold;border:2px solid transparent;
   min-height:42px;padding:4px 0;background:var(--panel);color:var(--cream);}
 #work nav button:hover {border-color:var(--mint);}
@@ -32,10 +32,10 @@
 #work section {display:grid;gap:13px; min-width:0;}
 #work button {overflow-wrap:anywhere;}
 #work .pixel-button {padding:8px 10px;min-height:40px;}
-#work input {background:#102832;border:2px solid #4f7175;min-width:0;width:100%;height:42px;padding:8px 10px;
+#work input,#work textarea,#work select {background:#102832;border:2px solid #4f7175;min-width:0;width:100%;height:42px;padding:8px 10px;
   color:var(--cream);font:14px 'Lucida Console','Courier New',monospace;}
-#work input::placeholder {color:#a5b8b7;}
-#work input:focus {outline:2px solid var(--mint);outline-offset:0;}
+#work input::placeholder,#work textarea::placeholder {color:#a5b8b7;}
+#work input:focus,#work textarea:focus,#work select:focus {outline:2px solid var(--mint);outline-offset:0;}
 #work input:read-only {font-size:11px;}
 #work .work-note,#room-intro-text {font-size:12px;line-height:1.55;color:#b8cbca;}
 #work a {color:#a6e0cf; text-underline-offset:3px; overflow-wrap:anywhere;}
@@ -92,7 +92,7 @@
   #work-scroll {padding:12px;max-height:calc(100dvh - 190px);}
   #work .pixel-button {font-size:11px;padding:7px;}
   #work nav button {font-size:11px;}
-  #work input {font-size:16px;}
+  #work input,#work textarea,#work select {font-size:16px;}
   #work footer {padding:10px 12px;}
   #desk-prompt {font-size:12px;}
 }
@@ -102,4 +102,47 @@
   #work-scroll {max-height:calc(100dvh - 158px);}
   #work nav button {min-height:32px;}
   #work footer {min-height:30px;padding:6px 10px;}
+}
+#work[data-desk] {width:min(46vw,470px);margin:auto max(12px,2vw) auto auto;}
+#work[data-desk]::backdrop {background:#0b202a24;}
+body:has(#work[open]) :is(.work-hud,.pixel-gear) {visibility:hidden;}
+@media(min-width:711px) {
+  #work[data-meeting] {margin:auto auto auto max(22px,3vw);}
+}
+#work:has(#pane-scrum:not([hidden])) #work-scroll {max-height:calc(100dvh - 214px);padding-block:12px;}
+#work #pane-scrum {gap:9px;}
+#work #pane-scrum:has(.story) #scrum-note {display:none;}
+@media(max-width:710px) and (min-height:501px) {
+  #work[data-desk] {width:calc(100% - 20px);max-height:64dvh;margin:auto auto 10px;}
+}
+@media(max-width:580px) and (max-height:500px) {
+  #work[data-desk] {width:60vw;margin-right:8px;}
+}
+#story-total {color:var(--mint);font-size:12px;}
+#story-editor {background:var(--panel);border-left:4px solid var(--accent);}
+#story-editor summary {font-size:13px;font-weight:bold;color:var(--accent);cursor:pointer;padding:11px;}
+#story-form,#stories,.story-template {display:grid;gap:12px;grid-template-columns:minmax(0,1fr);}
+#story-form {padding:0 12px 14px;gap:10px;}
+#story-form label {display:grid;gap:5px;font-size:12px;font-weight:bold;align-items:center;}
+.story-template {gap:6px;}
+.story-template label {grid-template-columns:54px minmax(0,1fr);color:var(--mint);}
+#work textarea {height:auto;resize:vertical;line-height:1.4;}
+#work .story {border-color:var(--accent);gap:9px;}
+.story h4 {margin:0;font-size:14px;}
+.story-request,.story-criteria {font-size:12px;color:#cbdcda;white-space:pre-wrap;}
+.story-criteria {padding:8px 10px;background:#162f39;}
+.story-criteria b,.story-request b {display:block;color:var(--mint);margin-bottom:3px;}
+.poker {border-top:2px solid #416068;padding-top:10px;display:grid;gap:10px;}
+.poker .votes {color:var(--accent);font-weight:bold;}
+.point-cards {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
+#work .point-cards button {font-size:15px;padding:3px 0;min-height:46px;}
+#work .point-cards button[aria-pressed=true] {background:var(--mint);color:var(--ink);border-color:#caf4cb;}
+#work .poker select {width:auto;font-size:13px;}
+#work .poker .work-row {gap:7px;}
+#work .story .discard {margin-left:auto;border:0;background:transparent;box-shadow:none;color:#ffc3af;}
+#work .story .discard:hover {text-decoration:underline;}
+@media(max-width:360px){
+  #work nav button {font-size:10px;}
+  .point-cards {gap:3px;}
+  #desk-prompt {font-size:11px;}
 }

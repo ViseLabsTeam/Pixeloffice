@@ -109,6 +109,59 @@ describe('salas temporales en el servidor de la API',()=>{
     expect(motion.poses[0]?.position.x).toBe(a.data.members[0]!.position.x+24);
     expect(two.events).toHaveLength(0);
   });
+  it('valida el puesto y libera la silla al desconectarse',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const two=await connect(a.invite);await two.take('joined');
+    await one.take('roster');
+    one.send({type:'desk',id:'workstation-1'});
+    expect((await one.take('error')).message).toContain('Acercate');
+    for(let seq=1;seq<=6;seq++){
+      one.send({type:'step',x:-1,y:seq>3?-1:0,dt:.1,seq});
+      await new Promise(resolve=>setTimeout(resolve,105));
+    }
+    one.send({type:'desk',id:'workstation-1'});
+    expect((await two.take('roster')).members[0]?.desk).toBe('workstation-1');
+    for(let seq=1;seq<=2;seq++)two.send({type:'step',x:0,y:-1,dt:.1,seq});
+    two.send({type:'desk',id:'workstation-1'});
+    expect((await two.take('error')).message).toContain('ocupado');
+    one.socket.close();
+    expect((await two.take('roster')).members[0]?.desk).toBe('');
+    two.send({type:'desk',id:'workstation-1'});
+    expect((await two.take('roster')).members[1]?.desk).toBe('workstation-1');
+  });
+  it('mantiene los votos privados incluso al ingresar y valida la ronda antes de crear la tarea',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const story={request:'Reducir ausencias',role:'paciente',goal:'confirmar',benefit:'reservar',criteria:'Recibo un correo\nPuedo confirmar'};
+    one.send({type:'story',story:{...story,criteria:'  '}});
+    expect((await one.take('error')).message).toContain('campos');
+    one.send({type:'story',story});
+    const {id,round}=(await one.take('stories')).stories[0]!;
+    const estimate={type:'estimate',id,round};
+    one.send({...estimate,action:'vote',points:4});
+    await one.take('error');
+    one.send({...estimate,action:'vote',points:13});
+    expect((await one.take('stories')).stories[0]?.mine).toBe(13);
+    const two=await connect(a.invite);
+    expect((await two.take('joined')).data.stories).toEqual([{id,round,story,count:1}]);
+    one.send({...estimate,action:'vote',points:8});
+    expect((await two.take('stories')).stories).toEqual([{id,round,story,count:1}]);
+    two.send({...estimate,action:'agree',points:5});
+    await two.take('error');
+    two.send({...estimate,action:'vote',points:3});
+    expect((await two.take('stories')).stories[0]?.count).toBe(2);
+    two.send({...estimate,action:'reveal'});
+    expect((await two.take('stories')).stories[0]?.revealed).toEqual([3,8]);
+    two.send({...estimate,action:'restart'});
+    expect((await two.take('stories')).stories).toEqual([{id,round:2,story,count:0}]);
+    two.send({...estimate,action:'vote',points:5});
+    expect((await two.take('error')).message).toContain('cambió');
+    one.send({...estimate,round:2,action:'vote',points:5});
+    one.send({...estimate,round:2,action:'reveal'});
+    one.send({...estimate,round:2,action:'agree',points:5});
+    expect((await two.take('tasks')).tasks[0]?.story).toEqual({...story,points:5});
+    two.send({...estimate,round:2,action:'agree',points:8});
+    expect((await two.take('error')).message).toContain('cambió');
+  });
   it('acepta únicamente destinos permitidos y elimina parámetros y fragmentos',()=>{
     expect(resourceLink('https://docs.google.com/document/u/0/d/abcdefghij/edit?foo=123#title')?.url)
       .toBe('https://docs.google.com/document/d/abcdefghij/edit');

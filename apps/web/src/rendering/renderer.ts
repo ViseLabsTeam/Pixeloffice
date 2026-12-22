@@ -18,6 +18,27 @@ export class Renderer {
   peers:Member[]=[];
   sharing=false;
   private sheets=new Map<string,{signature:string;canvas:HTMLCanvasElement}>();
+  private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  private drawSeated(sheet:CanvasImageSource,seat:Point,elapsed=1){
+    const ctx=this.context,unit=4;
+    const back=frameHeight*directions.indexOf('up');
+    const beat=this.reducedMotion.matches?0:Math.floor(performance.now()/180)%8;
+    const drop=this.reducedMotion.matches?0:Math.max(0,Math.round((0.45-elapsed)*20));
+    ctx.save();
+    ctx.translate(seat.x,seat.y);ctx.scale(unit,unit);
+    // The backrest hides the lap. Reuse the avatar's hair, accessories and
+    // jacket, then bend the two sleeves forwards over the keyboard.
+    const height=25+drop+(beat===6?1:0);
+    ctx.drawImage(sheet,0,back,frameWidth,height,-12,-height,frameWidth,height);
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.scale(side,-1);
+      const lift=beat<5&&beat%2===(side===1?0:1)?1:0;
+      ctx.drawImage(sheet,side===1?16:4,back+20,4,9,6,0,4,7+lift);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   private tag(name:string,feet:Point,self=false){
     const ctx=this.context;
     ctx.save();
@@ -29,13 +50,14 @@ export class Renderer {
     ctx.fillText(name,x+width/2,y+20,width-12);
     ctx.restore();
   }
-  private drawPeer(member:Member){
+  private drawPeer(member:Member,seat?:Point){
     const signature=JSON.stringify(member.look);
     let sheet=this.sheets.get(member.id);
     if(sheet?.signature!==signature){
       sheet={signature,canvas:avatarCanvas(member.look)};
       this.sheets.set(member.id,sheet);
     }
+    if(seat)return this.drawSeated(sheet.canvas,seat);
     const frame=member.moving?1+Math.floor(performance.now()/145)%2:0;
     const area=spriteRect(this.map,this.map.avatar.models[0]!.views[member.direction],member.position);
     this.context.drawImage(sheet.canvas,frameWidth*frame,frameHeight*directions.indexOf(member.direction),
@@ -178,10 +200,19 @@ export class Renderer {
     const avatarId=this.avatarAsset(world,seconds);
     const asset=assetById(this.map,avatarId),source=asset.sourceRect;
     const avatarRect=spriteRect(this.map,avatarId,position);
-    const scale=Math.max(width/scene.logicalSize.width,height/scene.logicalSize.height);
+    const seat=world.desk?.seat;
+    const progress=seat&&!this.reducedMotion.matches?Math.min(1,world.sittingTime/0.3):1;
+    const compact=bounds.width<=710&&bounds.height>500;
+    const scale=Math.max(width/scene.logicalSize.width,height/scene.logicalSize.height,
+      seat?(compact?Math.min(width/480,height/840):Math.min(width/1020,height/520)):0);
     const viewWidth=width/scale,viewHeight=height/scale;
-    const cameraX=Math.max(0,Math.min(scene.logicalSize.width-viewWidth,position.x-viewWidth/2));
-    const cameraY=Math.max(0,Math.min(scene.logicalSize.height-viewHeight,avatarRect.y+avatarRect.height/2-viewHeight/2));
+    const focusX=seat?seat.x-viewWidth*(compact?0.5:0.25):position.x-viewWidth/2;
+    const focusY=seat?seat.y-viewHeight*(compact?0.17:0.5):avatarRect.y+avatarRect.height/2-viewHeight/2;
+    const cameraX=Math.max(0,Math.min(scene.logicalSize.width-viewWidth,focusX));
+    // In portrait the bottom sheet covers 64% of the canvas. Keep even the
+    // lower desks in the visible strip instead of centring them under it.
+    const visibleHeight=seat&&compact?viewHeight*0.36:viewHeight;
+    const cameraY=Math.max(0,Math.min(scene.logicalSize.height-visibleHeight,focusY));
     this.canvas.dataset.cameraX=String(cameraX);this.canvas.dataset.cameraY=String(cameraY);
     this.canvas.dataset.worldScale=String(scale);
     context.setTransform(scale,0,0,scale,-cameraX*scale,-cameraY*scale);
@@ -190,17 +221,37 @@ export class Renderer {
     this.drawBoard(scene,world.boardDirty);
     const objects=[...scene.objects].sort((a,b)=>assetById(this.map,a.assetId).renderOrder-assetById(this.map,b.assetId).renderOrder || a.position.y-b.position.y);
     const pet=world.companion;
-    const actors=[{feet:position,paint:()=>context.drawImage(this.customAtlas??this.cache.get(avatarId),
-      source.x,source.y,source.width,source.height,Math.round(avatarRect.x),Math.round(avatarRect.y),avatarRect.width,avatarRect.height)}];
+    const seatedFeet=(seat:Point)=>({x:seat.x,y:seat.y+84});
+    const feet=seat?seatedFeet(seat):position;
+    const actors=[{feet,paint:()=>{
+      const sheet=this.customAtlas??this.cache.get(avatarId);
+      if(seat){
+        if(progress===1)return this.drawSeated(sheet,seat,world.sittingTime);
+        const x=position.x+(feet.x-position.x)*progress,y=position.y+(feet.y-position.y)*progress;
+        const direction=progress>0.65?'up':position.x<feet.x?'right':'left';
+        context.drawImage(sheet,frameWidth*(progress<0.5?1:2),frameHeight*directions.indexOf(direction),
+          frameWidth,frameHeight,Math.round(x)-48,Math.round(y)-136,96,144);
+        return;
+      }
+      context.drawImage(sheet,source.x,source.y,source.width,source.height,Math.round(avatarRect.x),Math.round(avatarRect.y),avatarRect.width,avatarRect.height);
+    }}];
     if(pet){
       actors.push({feet:pet.position,paint:()=>drawPet(context,pet)});
     }
     for(const key of this.sheets.keys())if(!this.peers.some(m=>m.id===key))this.sheets.delete(key);
-    for(const peer of this.peers)actors.push({feet:peer.position,paint:()=>this.drawPeer(peer)});
+    const peers=this.peers.map(peer=>{
+      const desk=peer.desk&&scene.interactions.find(i=>i.hotspotId===peer.desk);
+      const seat=desk&&desk.kind==='computer'?desk.seat:undefined;
+      const feet=seat?seatedFeet(seat):peer.position;
+      actors.push({feet,paint:()=>this.drawPeer(peer,seat)});
+      return {peer,feet,seat};
+    });
     actors.sort((a,b)=>a.feet.y-b.feet.y);
     this.canvas.dataset.peers=String(this.peers.length);
     this.canvas.dataset.pet=pet?.config.kind??'none';
     this.canvas.dataset.petAction=pet?.action??'';
+    this.canvas.dataset.desk=world.desk?.hotspotId??'';
+    this.canvas.dataset.sleeping=String(!!pet?.sleeping);
     this.canvas.dataset.petX=pet?String(pet.position.x):'';
     this.canvas.dataset.petY=pet?String(pet.position.y):'';
     // Preserve furniture order within each band, even if only one actor is behind it.
@@ -214,9 +265,11 @@ export class Renderer {
       actor.paint();
     }
     for(const object of remaining)this.drawObject(object);
-    for(const peer of this.peers)this.tag(peer.name,peer.position);
-    if(this.sharing)this.tag(world.displayName+' · vos',position,true);
+    const tagPosition=(feet:Point,seat?:Point)=>seat?{x:seat.x,y:seat.y+16}:feet;
+    for(const {peer,feet,seat} of peers)this.tag(peer.name,tagPosition(feet,seat));
+    if(this.sharing)this.tag(world.displayName+' · vos',tagPosition(feet,seat),true);
     this.drawDebugGeometry(scene,world);
+    if(!this.reducedMotion.matches&&(seat||peers.some(p=>p.seat)))return Math.min(nextTrainFrameMs??180,180);
     return nextTrainFrameMs;
   }
   destroy(){this.floor.width=0;this.floor.height=0;this.canvas.width=0;this.canvas.height=0;}

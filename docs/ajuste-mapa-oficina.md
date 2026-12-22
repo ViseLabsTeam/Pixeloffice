@@ -18,7 +18,9 @@ Usá `node scripts/generate-demo-assets.mjs` tras editar. El comando genera los 
 
 Los cuatro atlas tienen las filas frente, derecha, espalda e izquierda. Cada fila incluye reposo y dos pasos. El ciclo alterna paso, reposo, paso opuesto y reposo con 125 ms por cuadro. El pivote de los pies está en (12, 34) dentro de cada cuadro de 24 × 36. La colisión del avatar es de 30 × 12 unidades del mundo, independiente del modelo.
 
-Las posiciones de `workstations` ubican la esquina superior izquierda de cada conjunto de escritorio y silla. La interacción se mueve con el conjunto. Los rectángulos locales de los muebles se miden en píxeles de su PNG. El motor los transforma mediante `posición + (coordenada − pivote) × escala`. Las macetas bloquean el paso por la base y permiten pasar detrás de las hojas. La línea de profundidad determina si el mueble se dibuja delante del avatar.
+Las posiciones de `workstations` ubican la esquina superior izquierda de cada conjunto de escritorio y silla. La interacción se mueve con el conjunto. El punto `seat` marca el centro del borde superior del respaldo. Al sentarse, el avatar conserva su posición transitable para levantarse al cerrar el panel. La mascota elige el lado desde el que se acercó el personaje. La zona `meeting` rodea la mesa de reuniones y da acceso a Scrum. El pizarrón tiene prioridad en la franja donde ambas zonas se tocan.
+
+Los rectángulos locales de los muebles se miden en píxeles de su PNG. El motor los transforma mediante `posición + (coordenada − pivote) × escala`. Las macetas bloquean el paso por la base y permiten pasar detrás de las hojas. La línea de profundidad determina si el mueble se dibuja delante del avatar.
 
 El tren se desplaza durante 8,5 segundos y espera 15 segundos entre recorridos. El recorte omite los marcos de las ventanas. Los objetos del alféizar se dibujan encima del tren. El pizarrón muestra la capa de trazos sobre el panel limpio cuando hay tinta en el editor.
 

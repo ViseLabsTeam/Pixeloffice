@@ -1,11 +1,11 @@
 import {
-  applyDrawing, blankPaper, invitePattern, maxChat, move, roomPath, type ClientEvent, type Point, type Profile,
+  applyDrawing, blankPaper, invitePattern, maxChat, move, roomPath, TaskBoard, type BoardCommand, type ClientEvent, type Point, type Profile,
   type RoomData, type ServerEvent, type Step
 } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import type { LocalWorld } from './world';
 
-const empty=():RoomData=>({members:[],messages:[],tasks:[],files:[],paper:blankPaper()});
+const empty=():RoomData=>({members:[],messages:[],tasks:[],stories:[],files:[],paper:blankPaper()});
 const reservationKey='pixel-office.reconnect';
 const fromLink=()=>location.hash.startsWith('#sala=')?location.hash.slice(6):'';
 type Hooks={
@@ -17,6 +17,18 @@ type Hooks={
 };
 export class LiveRoom {
   data=empty();
+  private soloBoard=new TaskBoard();
+  get tasks(){return this.state==='solo'?this.soloBoard.tasks:this.data.tasks;}
+  get stories(){return this.state==='solo'?this.soloBoard.storiesFor('solo'):this.data.stories;}
+  resetSoloBoard(){this.soloBoard=new TaskBoard();}
+  changeBoard(event:BoardCommand){
+    if(this.state!=='solo')return this.send(event);
+    const reason=this.soloBoard.apply('solo',event);
+    if(reason){this.hooks.notice(reason);return false;}
+    this.hooks.update(event.type==='story'?'created':
+      event.type==='estimate'&&event.action!=='agree'?'stories':'tasks');
+    return true;
+  }
   id='';
   invite=fromLink();
   state:'solo'|'connecting'|'online'|'retrying'|'failed'='solo';
@@ -139,6 +151,10 @@ export class LiveRoom {
         if(this.data.messages.length>maxChat)this.data.messages.shift();
         break;
       case 'tasks':this.data.tasks=event.tasks;break;
+      case 'stories':
+        this.data.stories=event.stories;
+        this.hooks.update(event.created?'created':'stories');
+        return;
       case 'files':this.data.files=event.files;break;
     }
     this.hooks.update(event.type);this.hooks.redraw();

@@ -1,4 +1,4 @@
-import { canCloseDoor, canOccupy, contains, facing, initialDoors, move, sceneColliders, type Direction, type MapBundle, type Point, type Rect, type Scene } from '@pixel-office/contracts';
+import { canCloseDoor, canOccupy, contains, facing, initialDoors, move, sceneColliders, type Direction, type MapBundle, type Point, type Rect, type Scene, type Workstation } from '@pixel-office/contracts';
 
 import { Companion, type PetConfig } from './companion';
 
@@ -9,8 +9,22 @@ export class LocalWorld {
   direction: Direction;
   avatar: MapBundle['avatar']['models'][number];
   companion?:Companion;
+  desk?:Workstation;
+  sittingTime=0;
+  // Keep the walkable footprint for collision checks and server reconciliation.
+  // The renderer moves the seated figure behind the chair back.
+  useDesk(desk?:Workstation){
+    if(this.desk===desk)return;
+    this.desk=desk;
+    this.sittingTime=0;
+    if(desk){
+      this.moving=false;
+      this.companion?.settle(desk.seat,this.position);
+    }else this.companion?.wake(this.position);
+  }
   setPet(config:PetConfig){
     this.companion=config.kind==='none'?undefined:new Companion(config,this.position,this.colliders);
+    if(this.desk)this.companion?.settle(this.desk.seat,this.position);
   }
   moving = false;
   boardDirty = false;
@@ -33,6 +47,11 @@ export class LocalWorld {
   }
   step(input: Point, seconds: number): boolean {
     if (this.transitioning || this.destroyed) { this.moving = false; return false; }
+    if(this.desk){
+      this.sittingTime+=seconds;
+      this.companion?.step(this.position,false,seconds);
+      return false;
+    }
     const next = move(this.map, this.scene, this.position, input, seconds, this.colliders, this.companion?.record);
     const direction = facing(input, this.direction);
     this.moving = next.x !== this.position.x || next.y !== this.position.y;

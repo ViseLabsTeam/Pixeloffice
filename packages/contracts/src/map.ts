@@ -37,7 +37,9 @@ export interface Portal {
   destinationSpawnId: string;
 }
 export interface SceneCollider { colliderId: string; area: Rect }
-export interface SceneInteraction { hotspotId: string; kind: 'board' | 'computer'; label: string; area: Rect }
+interface Hotspot { hotspotId: string; label: string; area: Rect }
+export interface Workstation extends Hotspot { kind: 'computer'; seat: Point }
+export type SceneInteraction = Workstation | (Hotspot & { kind: 'board' | 'meeting' });
 export interface Scene {
   schemaVersion: 2;
   mapVersion: string;
