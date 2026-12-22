@@ -13,6 +13,8 @@ export class Companion {
   position:Point;
   direction:Direction='down';
   walking=false;
+  private bed?:Point;
+  get sleeping(){return !!this.bed&&this.position===this.bed;}
   action?:PetAction;
   actionTime=0;
   private path:Point[]=[];
@@ -59,6 +61,34 @@ export class Companion {
     this.direction='down';
   }
 
+  // Approach on the owner's side of the chair. Both legs must be clear so
+  // we can retrace this route when the player gets up, even midway through it.
+  settle(seat:Point,owner:Point){
+    this.action=undefined;
+    this.rest=undefined;
+    const side=owner.x<seat.x?-1:1;
+    // The chair extends 112 units below its back. Keep the seven-unit
+    // paw box clear even on a horizontal approach from directly behind it.
+    const bed=offset(seat,side*100,120);
+    if(!this.clear(owner,bed))return;
+    this.bed=bed;
+    if(this.clear(this.position,bed)){
+      this.path=[];this.length=0;this.last=this.position;
+    }else this.record(owner);
+    this.path.push(bed);
+    this.length+=distance(this.last,bed);
+    this.last=bed;
+  }
+
+  wake(owner:Point){
+    if(!this.bed)return;
+    this.bed=undefined;
+    if(this.clear(this.position,owner)){
+      this.path=[];this.length=0;this.last=this.position;
+    }
+    this.record(owner);
+  }
+
   private advance(to:Point,budget:number){
     const d=distance(this.position,to);
     if(!d)return 0;
@@ -78,16 +108,18 @@ export class Companion {
     const before=this.position;
     if(moving)this.rest=undefined;
     let budget=Math.min(seconds,0.1)*320;
-    while(this.path.length&&this.length>gap+0.001&&budget>0){
+    const followGap=this.bed?0:gap;
+    while(this.path.length&&this.length>followGap+0.001&&budget>0){
       const target=this.path[0]!;
-      const used=this.advance(target,Math.min(budget,this.length-gap));
+      const used=this.advance(target,Math.min(budget,this.length-followGap));
       this.length-=used;
       budget-=used;
       if(this.position===target||!used)this.path.shift();
     }
     // After a U-turn or walking south the avatar may cover the pet. Move it
     // into view only when both the approach and the return path are free.
-    if(!moving && this.length<=gap+0.001){
+    if(this.bed&&this.length<=0.001)this.position=this.bed;
+    if(!this.bed&&!moving && this.length<=gap+0.001){
       if(!this.rest && Math.abs(owner.x-this.position.x)<52 && this.position.y<owner.y+35)
         this.rest=this.beside(owner,this.position);
       if(this.rest && distance(this.position,this.rest)>0.01){

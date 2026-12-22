@@ -54,12 +54,12 @@ function updateInterface() {
   canvas.dataset.scene = world.scene.sceneId;
   // Debug/test coordinates retain subpixel precision at collision boundaries.
   canvas.dataset.x = String(world.position.x); canvas.dataset.y = String(world.position.y);
-  canvas.dataset.direction = world.direction;
+  canvas.dataset.direction = world.desk?'up':world.direction;
   canvas.dataset.board = world.boardDirty ? 'dirty' : 'clean';
   canvas.dataset.playerName = world.displayName;
   const door = world.nearbyDoor();
   const interaction = world.nearbyInteraction();
-  work.near(interaction?.kind==='computer'?interaction.label:'');
+  work.near(interaction&&interaction.kind!=='board'?interaction.label:'');
   const message = door ? `${world.doors[door.doorId] ? 'Cerrar' : 'Abrir'} puerta · E o un toque` : interaction?.kind === 'board' ? 'Abrir el pizarrón · E o un toque' : interaction ? `${interaction.label} · E o un toque` : 'Movete con WASD, flechas o arrastrando sobre la oficina.';
   if (hint.textContent !== message) hint.textContent = message;
 }
@@ -74,11 +74,16 @@ function action(tap?:Point) {
     return;
   }
   const message = world.toggleDoor();
+  const interaction=world.nearbyInteraction();
   if (message) notify(message);
-  else if (world.nearbyInteraction()?.kind === 'board') {
+  else if (interaction?.kind === 'board') {
     board.open(); notify('Pizarrón abierto.');
-  } else if(world.nearbyInteraction()?.kind==='computer'){
-    work.open('files',world.nearbyInteraction()!.label);
+  } else if(interaction?.kind==='computer'){
+    work.open('files',interaction.label);
+    if(live.online)live.send({type:'desk',id:interaction.hotspotId});
+    else world.useDesk(interaction);
+  } else if(interaction?.kind==='meeting'){
+    work.open('scrum',interaction.label);
   } else {
     const result = world.activateInteraction();
     if (result) notify(result);
@@ -112,6 +117,17 @@ const live:LiveRoom=new LiveRoom({
     if(event==='state'&&(live.state==='failed'||live.state==='solo'))board.sync();
     renderer.sharing=live.online;
     renderer.peers=live.online?live.data.members.filter(m=>m.online&&m.id!==live.id):[];
+    if(event==='state'||event==='joined')world.useDesk();
+    if(event==='joined'&&work.atDesk){
+      const desk=world.nearbyInteraction();
+      if(desk?.kind==='computer')live.send({type:'desk',id:desk.hotspotId});
+      else work.clearDesk();
+    }
+    if(event==='roster'&&work.atDesk){
+      const id=live.data.members.find(m=>m.id===live.id)?.desk;
+      const desk=world.nearbyInteraction();
+      world.useDesk(desk?.kind==='computer'&&desk.hotspotId===id?desk:undefined);
+    }
     work.update(event);
     const pending=live.state==='connecting'||live.state==='retrying';
     if(pending!==openPanels.has('connecting'))blockControls('connecting',pending);
@@ -121,7 +137,13 @@ const live:LiveRoom=new LiveRoom({
     else work.notice(text);
   }
 });
-const work:Work=new Work(live,on=>blockControls('work',on),()=>board.open(),controller.signal);
+const work:Work=new Work(live,on=>{
+  if(!on){
+    if(work.atDesk&&live.online)live.send({type:'desk',id:''});
+    world.useDesk();
+  }
+  blockControls('work',on);
+},()=>board.open(),()=>action(),controller.signal);
 const wardrobe = new Wardrobe(demoMap,{
   select: (model,appearance,custom) => {
     if(look!==appearance){look=appearance;live.setProfile();}
@@ -167,7 +189,7 @@ function tick(time: number) {
   if (!openPanels.size && menu.entered) void transition();
   const nextTrainFrameMs = renderer.draw(world,seconds);
   updateInterface();
-  if (vector.x || vector.y || world.companion?.walking || world.companion?.action) wake();
+  if (vector.x || vector.y || world.companion?.walking || world.companion?.action || (world.desk&&world.sittingTime<0.5)) wake();
   else {
     lastTime = 0;
     const delay=world.companion?Math.min(420,nextTrainFrameMs??420):nextTrainFrameMs;

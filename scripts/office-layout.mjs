@@ -36,8 +36,11 @@ export const fixedColliders = [
 
 export const interactions = [
   { hotspotId:'board',kind:'board',label:'Abrir el pizarrón',area:area(402,80,64,21) },
+  { hotspotId:'meeting',kind:'meeting',label:'Reunión Scrum',area:area(347,92,121,135) },
   ...workstations.map(([x,y],i)=>({
-    hotspotId:'workstation-'+(i+1),kind:'computer',label:'Escritorio '+(i+1),area:area(x-5,y+40,70,24)
+    hotspotId:'workstation-'+(i+1),kind:'computer',label:'Escritorio '+(i+1),area:area(x-5,y+40,70,28),
+    // Top centre of the chair back in workstation(), including its alternating offset.
+    seat:point(x+(i%2?34:27),y+29)
   }))
 ];
 export const board = { cleanAssetId:'board-clean',dirtyAssetId:'board-dirty',position:point(404,25),scale,flipX:false };

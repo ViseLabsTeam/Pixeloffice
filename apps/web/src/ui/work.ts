@@ -2,19 +2,13 @@ import './work.css';
 import { resourceLink, type Task } from '@pixel-office/contracts';
 import { avatarCanvas,paintPreview } from '../avatar/atlas';
 import type { LiveRoom } from '../engine/live-room';
+import { el, node, button } from './work-elements';
+import { Scrum, storyDetails } from './scrum';
 
-const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const input=(id:string)=>el<HTMLInputElement>(id);
-type Pane='chat'|'tasks'|'files'|'code';
-function node<K extends keyof HTMLElementTagNameMap>(tag:K,text='',className=''){
-  const child=document.createElement(tag);child.textContent=text;child.className=className;
-  return child;
-}
+type Pane='chat'|'tasks'|'scrum'|'files'|'code';
 function link(url:string,title:string){
   const a=node('a',title+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
-}
-function button(title:string,action:()=>void){
-  const b=node('button',title,'pixel-button');b.type='button';b.onclick=action;return b;
 }
 function card(){
   const item=node('article','','work-item'),row=node('div','','work-row');
@@ -31,14 +25,22 @@ export class Work {
   private entered=false;
   private desk='';
   private lastStatus='';
-  constructor(private live:LiveRoom,private blocked:(active:boolean)=>void,openBoard:()=>void,signal:AbortSignal){
+  private scrum:Scrum;
+  get atDesk(){return this.dialog.hasAttribute('data-desk');}
+  clearDesk(){
+    this.dialog.removeAttribute('data-desk');
+    el('work-context').textContent='PIXEL OFFICE';
+  }
+  constructor(private live:LiveRoom,private blocked:(active:boolean)=>void,openBoard:()=>void,interact:()=>void,signal:AbortSignal){
+    this.scrum=new Scrum(live,text=>this.notice(text),signal);
     const click=(id:string,fn:()=>void)=>el(id).addEventListener('click',fn,{signal});
     const submit=(id:string,fn:()=>void)=>el(id).addEventListener('submit',e=>{e.preventDefault();fn();},{signal});
     click('work-open',()=>this.open());
-    click('desk-prompt',()=>this.open('files',this.desk));
+    click('scrum-tasks',()=>this.select('tasks'));
+    click('desk-prompt',interact);
     click('work-close',()=>this.dialog.close());
     click('room-board',()=>{this.dialog.close();openBoard();});
-    this.dialog.addEventListener('close',()=>{blocked(false);this.header();},{signal});
+    this.dialog.addEventListener('close',()=>{blocked(false);this.dialog.removeAttribute('data-desk');this.header();},{signal});
     for(const nav of this.dialog.querySelectorAll<HTMLButtonElement>('[data-pane]')){
       nav.addEventListener('click',()=>this.select(nav.dataset.pane as Pane),{signal});
     }
@@ -52,7 +54,7 @@ export class Work {
     });
     submit('task-form',()=>{
       const title=input('task-input').value.trim();
-      if(title&&live.send({type:'add',title,source:''}))input('task-input').value='';
+      if(title&&live.changeBoard({type:'add',title,source:''}))input('task-input').value='';
     });
     submit('share-form',()=>{
       const title=input('file-name').value.trim(),resource=resourceLink(input('file-url').value.trim());
@@ -76,7 +78,7 @@ export class Work {
     this.header();
   }
   exit(){
-    this.entered=false;this.live.leave();this.dialog.close();
+    this.entered=false;this.live.resetSoloBoard();this.live.leave();this.dialog.close();
     this.request?.abort();this.request=undefined;this.issues=[];this.renderIssues();
     el('repo-links').replaceChildren();el('repo-status').textContent='';
     for(const form of this.dialog.querySelectorAll('form'))form.reset();
@@ -90,11 +92,14 @@ export class Work {
   }
   open(pane:Pane='chat',context=''){
     if(!this.entered||this.dialog.open)return;
+    this.dialog.toggleAttribute('data-desk',pane==='files'&&!!context);
+    this.dialog.toggleAttribute('data-meeting',pane==='scrum'&&!!context);
     el('work-context').textContent=context.toUpperCase()||'PIXEL OFFICE';
     this.blocked(true);this.dialog.showModal();this.select(pane);
   }
   private select(pane:Pane){
     this.pane=pane;
+    el('work-title').textContent=pane==='scrum'?'Planificación Scrum':'Espacio de trabajo';
     if(pane==='chat')this.unread=0;
     el('work-scroll').scrollTop=0;
     for(const nav of this.dialog.querySelectorAll<HTMLButtonElement>('[data-pane]')){
@@ -112,7 +117,7 @@ export class Work {
     el('work-badge').hidden=!this.unread;el('work-badge').textContent=String(this.unread);
     el('presence-count').textContent=live.online?String(count):'';
     el('work-state').textContent=status;
-    const team=this.pane==='chat'||this.pane==='tasks';
+    const team=this.pane==='chat'||(live.state!=='solo'&&(this.pane==='tasks'||this.pane==='scrum'));
     el('room-intro').hidden=live.online||!team;
     el('room-title').textContent=live.state==='solo'?'Trabajá con tu equipo':status;
     el('room-intro-text').textContent=live.state==='failed'?live.reason:live.state==='solo'?
@@ -120,7 +125,7 @@ export class Work {
       'Estamos conectando con la oficina. Tus controles estarán disponibles en un momento.';
     el('room-create').hidden=live.state!=='solo'&&live.state!=='failed';
     el('room-retry').hidden=live.state!=='failed';
-    for(const key of ['chat','tasks','files','code']){
+    for(const key of ['chat','tasks','scrum','files','code']){
       el('pane-'+key).hidden=this.pane!==key||(team&&!live.online);
     }
     el('share-form').hidden=!live.online;
@@ -129,6 +134,7 @@ export class Work {
       'Creá una sala para compartir enlaces con tu equipo.';
   }
   notice(message:string){
+    this.scrum.release();
     clearTimeout(this.timer);
     el('work-feedback').textContent=message;
     this.timer=window.setTimeout(()=>{el('work-feedback').textContent='';},4700);
@@ -140,7 +146,10 @@ export class Work {
   }
   update(event:string){
     const live=this.live;
+    if(['stories','created','tasks','state','joined'].includes(event))this.scrum.update(event);
+    if(event==='stories'||event==='created')return;
     if(event==='state'||event==='joined'){
+      if(live.state==='connecting')input('task-input').value='';
       if(live.state==='solo'||live.state==='failed'){
         this.unread=0;
         for(const id of ['chat-input','task-input','file-name','file-url','invite-url'])input(id).value='';
@@ -177,11 +186,11 @@ export class Work {
       if(bottom||event!=='message'||messages.at(-1)?.sender===live.id)box.scrollTop=box.scrollHeight;
     }
     if(event!=='message'){
-      const tasks=live.data.tasks,done=tasks.filter(t=>t.done).length;
+      const tasks=live.tasks,done=tasks.filter(t=>t.done).length;
       el('task-total').textContent=done+' de '+tasks.length+' listas';
       el('task-meter').firstElementChild!.setAttribute('style','width:'+100*done/(tasks.length||1)+'%');
       el('tasks').replaceChildren(...tasks.map(task=>this.taskCard(task)));
-      if(!tasks.length)el('tasks').append(node('p','Agregá la primera tarea o importá un issue desde Código.','work-note'));
+      if(!tasks.length)el('tasks').append(node('p','Agregá una tarea o estimá una historia desde Scrum.','work-note'));
       el('resources').replaceChildren(...live.data.files.map(file=>{
         const {item,row}=card(),resource=resourceLink(file.url);
         if(!resource)return item;
@@ -193,11 +202,15 @@ export class Work {
   }
   private taskCard(task:Task){
     const {item,row}=card(),live=this.live;
-    const mine=task.owner===live.id;
-    const owner=live.data.members.find(m=>m.id===task.owner)?.name;
+    const mine=task.owner===(live.online?live.id:'solo');
+    const owner=mine?'vos':live.data.members.find(m=>m.id===task.owner)?.name;
     item.dataset.state=task.done?'done':owner?'active':'free';
-    item.append(node('small',task.done?'Terminada':owner?'En curso · '+owner:'Pendiente'),node('strong',task.title));
-    const act=(action:'claim'|'release'|'done'|'reopen'|'remove')=>live.send({type:'task',id:task.id,revision:task.revision,action});
+    const state=task.done?'Terminada':owner?'En curso · '+owner:'Pendiente';
+    if(task.story){
+      const points=task.story.points;
+      item.append(node('small','HU-'+task.id+' · '+points+(points===1?' punto':' puntos')+' · '+state),...storyDetails(task.story));
+    }else item.append(node('small',state),node('strong',task.title));
+    const act=(action:'claim'|'release'|'done'|'reopen'|'remove')=>live.changeBoard({type:'task',id:task.id,revision:task.revision,action});
     if(!task.done){
       if(!owner)row.append(button('Tomar',()=>act('claim')));
       if(mine)row.append(button('Soltar',()=>act('release')));

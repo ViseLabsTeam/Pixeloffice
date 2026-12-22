@@ -17,6 +17,30 @@ describe('colección local',()=>{
 });
 
 describe('mascota en la oficina',()=>{
+  it('descansa a ambos lados de los cuatro puestos sin atravesar los muebles',()=>{
+    const world=new LocalWorld(demoMap);
+    for(const desk of world.scene.interactions){
+      if(desk.kind!=='computer')continue;
+      for(const side of [-1,0,1]){
+        const start={x:desk.seat.x+side*64,y:desk.seat.y+(side?72:124)};
+        world.position=start;
+        world.setPet({kind:side===1?'cat':'dog',name:'Sol'});
+        const pet=world.companion!;
+        world.useDesk(desk);
+        for(let i=0;i<50;i++){
+          world.step({x:0,y:1},1/30);
+          expect(world.position).toEqual(start);
+          expect(world.colliders.some(r=>overlaps(r,worldRect(petFeet,pet.position)))).toBe(false);
+        }
+        expect(pet.sleeping).toBe(true);
+        expect(pet.position).toEqual({x:desk.seat.x+(side||1)*100,y:desk.seat.y+120});
+        world.useDesk();
+        world.step({x:0,y:1},1/30);
+        expect(pet.sleeping).toBe(false);
+        expect(world.position.y).toBeGreaterThan(start.y);
+      }
+    }
+  });
   it('sigue al dueño sin modificar su movimiento ni cortar esquinas',()=>{
     const player=new LocalWorld(demoMap),reference=new LocalWorld(demoMap);
     player.setPet({kind:'cat',name:'Miga'});

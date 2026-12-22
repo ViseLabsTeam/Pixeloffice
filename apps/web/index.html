@@ -32,6 +32,7 @@
       <nav aria-label="Herramientas de trabajo">
         <button data-pane="chat">Sala <span id="presence-count"></span></button>
         <button data-pane="tasks">Tareas</button>
+        <button data-pane="scrum">Scrum</button>
         <button data-pane="files">Archivos</button>
         <button data-pane="code">Código</button>
       </nav>
@@ -65,9 +66,32 @@
             <input id="task-input" aria-label="Nueva tarea" placeholder="Nueva tarea para el equipo" maxlength="110" required/>
             <button class="pixel-button primary-button">Agregar</button>
           </form>
-          <div class="work-row task-heading"><h3>Tablero de la sala</h3><span id="task-total"></span></div>
+          <div class="work-row task-heading"><h3>Tablero de tareas</h3><span id="task-total"></span></div>
           <div id="task-meter"><div></div></div>
           <div id="tasks"></div>
+        </section>
+        <section id="pane-scrum" hidden>
+          <div class="work-row"><h3>Historias de usuario</h3><span id="story-total"></span></div>
+          <p id="scrum-note" class="work-note"></p>
+          <details id="story-editor" open>
+            <summary>Nueva historia</summary>
+            <form id="story-form" autocomplete="off">
+              <label>Requerimiento del cliente
+                <input name="request" placeholder="Ej. Reducir los turnos perdidos" required/>
+              </label>
+              <div class="story-template">
+                <label>Como <input name="role" placeholder="paciente" required/></label>
+                <label>Quiero <input name="goal" placeholder="recibir un recordatorio" required/></label>
+                <label>Para <input name="benefit" placeholder="confirmar mi asistencia a tiempo" required/></label>
+              </div>
+              <label>Criterios de aceptación
+                <textarea name="criteria" rows="2" placeholder="Se envía un correo 24 h antes del turno con un botón para confirmar." required></textarea>
+              </label>
+              <button class="pixel-button primary-button">Crear historia</button>
+            </form>
+          </details>
+          <div id="stories"></div>
+          <button id="scrum-tasks" class="pixel-button" type="button" hidden></button>
         </section>
         <section id="pane-files" hidden>
           <h3>Google Workspace</h3>

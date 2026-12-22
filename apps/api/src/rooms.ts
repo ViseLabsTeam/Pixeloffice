@@ -4,9 +4,9 @@ import type { EventEmitter } from 'node:events';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
-  MAX_SESSION_PARTICIPANTS, canOccupy, facing, initialDoors, invitePattern,
+  MAX_SESSION_PARTICIPANTS, canOccupy, contains, facing, initialDoors, invitePattern,
   applyDrawing, blankPaper, validInk, maxLines, type DrawingChange,
-  maxChat, maxFiles, maxTasks, move, resourceLink, roomPath, sceneColliders,
+  maxChat, maxFiles, TaskBoard, move, resourceLink, roomPath, sceneColliders,
   type ClientEvent, type Member, type Pose, type Profile, type RoomData, type ServerEvent
 } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
@@ -30,7 +30,8 @@ type Guest={
   actor:Member; token:string; ws?:WebSocket; until:number;
   credit:number; last:number; dirty:boolean; lastStep:number; requestId:number;
 };
-type Room=Omit<RoomData,'members'>&{
+type Room=Omit<RoomData,'members'|'tasks'|'stories'>&{
+  board:TaskBoard;
   members:Map<string,Guest>; invite:string; expires:number; next:number;
 };
 const roster=(room:Room)=>Array.from(room.members.values(),g=>g.actor);
@@ -42,17 +43,34 @@ function send(ws:WebSocket,event:ServerEvent){
 function broadcast(room:Room,event:ServerEvent,skip?:WebSocket){
   for(const {ws} of room.members.values())if(ws&&ws!==skip)send(ws,event);
 }
+function publishStories(room:Room,creator?:string){
+  for(const {actor,ws} of room.members.values())if(ws)
+    send(ws,{type:'stories',stories:room.board.storiesFor(actor.id),created:actor.id===creator});
+}
 function drop(room:Room,guest:Guest){
   const id=guest.actor.id;
   room.members.delete(id);
-  for(const task of room.tasks)if(task.owner===id){task.owner='';task.revision++;}
-  broadcast(room,{type:'tasks',tasks:room.tasks});
+  room.board.leave(id);
+  broadcast(room,{type:'tasks',tasks:room.board.tasks});
+  publishStories(room);
   broadcast(room,{type:'roster',members:roster(room)});
 }
 function command(room:Room,guest:Guest,event:ClientEvent){
   const a=guest.actor;
   const error=(message:string)=>send(guest.ws!,{type:'error',message});
   switch(event.type){
+    case 'desk':{
+      if(!keys(event,'type','id'))break;
+      if(event.id!==''){
+        const desk=scene.interactions.find(item=>item.kind==='computer'&&item.hotspotId===event.id);
+        if(!desk||!contains(desk.area,a.position))return error('Acercate al escritorio para sentarte.');
+        if(roster(room).some(other=>other.id!==a.id&&other.desk===event.id))
+          return error('Este escritorio está ocupado. Elegí otro puesto.');
+      }
+      a.desk=event.id;a.moving=false;
+      broadcast(room,{type:'roster',members:roster(room)});
+      return;
+    }
     case 'step':{
       const {x,y,dt,seq}=event;
       if(!keys(event,'type','x','y','dt','seq')||![x,y,dt].every(Number.isFinite)||
@@ -66,12 +84,17 @@ function command(room:Room,guest:Guest,event:ClientEvent){
       const next=move(demoMap,scene,a.position,{x,y},time,solids);
       a.moving=next.x!==a.position.x||next.y!==a.position.y;
       a.position=next;a.direction=facing({x,y},a.direction);a.seq=seq;
+      if(a.desk&&(x||y)){
+        a.desk='';
+        broadcast(room,{type:'roster',members:roster(room)});
+      }
       guest.dirty=true;guest.lastStep=now;
       return;
     }
     case 'reset':
       if(!keys(event,'type'))break;
       a.position={x:spawn.x,y:spawn.y};a.direction=spawn.direction;a.moving=false;guest.dirty=true;
+      if(a.desk){a.desk='';broadcast(room,{type:'roster',members:roster(room)});}
       return;
     case 'profile':{
       const updated=profile(event.profile);
@@ -104,28 +127,15 @@ function command(room:Room,guest:Guest,event:ClientEvent){
       broadcast(room,{type:'message',message});
       return;
     }
-    case 'add':{
-      const title=clean(event.title,110);
-      const source=resourceLink(event.source);
-      if(!title||!keys(event,'type','title','source')||(event.source!==''&&source?.kind!=='GitHub'))break;
-      if(room.tasks.length>=maxTasks)return error('Hay 40 tareas. Eliminá una terminada para agregar otra.');
-      if(source&&room.tasks.some(t=>t.source===source.url))return error('Ya agregaron esta tarea de GitHub.');
-      room.tasks.unshift({id:++room.next,title,owner:'',done:false,revision:1,source:source?.url});
-      broadcast(room,{type:'tasks',tasks:room.tasks});
-      return;
-    }
+    case 'story':
+    case 'estimate':
+    case 'add':
     case 'task':{
-      if(!keys(event,'type','id','revision','action'))break;
-      const task=room.tasks.find(t=>t.id===event.id);
-      if(!task||task.revision!==event.revision)return error('Alguien ya cambió esa tarea. Revisá su estado.');
-      if(event.action==='claim'&&!task.owner&&!task.done)task.owner=a.id;
-      else if(event.action==='release'&&task.owner===a.id)task.owner='';
-      else if(event.action==='done'&&!task.done&&(!task.owner||task.owner===a.id))task.done=true;
-      else if(event.action==='reopen'&&task.done)task.done=false;
-      else if(event.action==='remove'&&task.done)room.tasks.splice(room.tasks.indexOf(task),1);
-      else return error('Esa acción no está disponible para esta tarea.');
-      task.revision++;
-      broadcast(room,{type:'tasks',tasks:room.tasks});
+      const reason=room.board.apply(a.id,event);
+      if(reason)return error(reason);
+      if(event.type==='story'||event.type==='estimate')publishStories(room,event.type==='story'?a.id:undefined);
+      if(event.type==='task'||event.type==='add'||(event.type==='estimate'&&event.action==='agree'))
+        broadcast(room,{type:'tasks',tasks:room.board.tasks});
       return;
     }
     case 'share':{
@@ -170,7 +180,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       clearTimeout(timeout);awaiting.delete(ws);
       if(!room||guest?.ws!==ws)return;
       guest.ws=undefined;guest.until=Date.now()+graceMs;
-      guest.actor.online=false;guest.actor.moving=false;
+      guest.actor.online=false;guest.actor.moving=false;guest.actor.desk='';
       broadcast(room,{type:'roster',members:roster(room)});
     });
     ws.on('message',(bytes,binary)=>{
@@ -192,7 +202,8 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
         if(requestId<=guest.requestId)return;
         if(requestId!==guest.requestId+1)return reject('Se perdió el orden de acciones.');
         guest.requestId=requestId;
-        if(++writes>10)return send(ws,{type:'error',message:'Esperá un segundo antes de volver a enviar.'});
+        if(++writes>10&&!(action.type==='desk'&&action.id===''&&guest.actor.desk))
+          return send(ws,{type:'error',message:'Esperá un segundo antes de volver a enviar.'});
         command(room,guest,action);
         return;
       }
@@ -202,7 +213,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       if(!identity)return reject('Revisá tu nombre y avatar.');
       if(!event.invite&&!event.token){
         if(rooms.size>=48)return reject('No quedan salas disponibles. Probá más tarde.');
-        room={invite:secret(),members:new Map(),messages:[],tasks:[],files:[],paper:blankPaper(),next:0,expires:Date.now()+4*3600_000};
+        room={invite:secret(),members:new Map(),messages:[],board:new TaskBoard(),files:[],paper:blankPaper(),next:0,expires:Date.now()+4*3600_000};
         rooms.set(room.invite,room);
       }else if(invitePattern.test(event.invite))room=rooms.get(event.invite);
       if(!room||room.expires<=Date.now())return reject('Esta sala terminó o el enlace es incorrecto.');
@@ -217,7 +228,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
         const peers=roster(room);
         const position=[0,-120,140,-220,240,-320,340,-420,440,-520].map(dx=>({x:spawn.x+dx,y:spawn.y}))
           .find(p=>canOccupy(demoMap,scene,p,solids)&&peers.every(other=>Math.hypot(p.x-other.position.x,p.y-other.position.y)>80))??{x:spawn.x,y:spawn.y};
-        const actor:Member={...identity,id:secret(),position,direction:spawn.direction,moving:false,seq:0,online:true};
+        const actor:Member={...identity,id:secret(),position,direction:spawn.direction,moving:false,seq:0,online:true,desk:''};
         guest={actor,token:secret(),until:Infinity,credit:.2,last:performance.now(),dirty:false,lastStep:0,requestId:0};
         room.members.set(actor.id,guest);
       }
@@ -225,7 +236,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       guest.ws=ws;guest.until=Infinity;
       const members=roster(room);
       send(ws,{type:'joined',id:guest.actor.id,token:guest.token,invite:room.invite,requestId:guest.requestId,
-        data:{members,messages:room.messages,tasks:room.tasks,files:room.files,paper:room.paper}});
+        data:{members,messages:room.messages,tasks:room.board.tasks,stories:room.board.storiesFor(guest.actor.id),files:room.files,paper:room.paper}});
       broadcast(room,{type:'roster',members},ws);
     });
   });

@@ -12,6 +12,7 @@ const rect = object({ shape: { const: 'rect' }, x: number, y: number, width: pos
 const direction = { enum: ['up', 'down', 'left', 'right'] };
 const nullable = (schema: unknown) => ({ anyOf: [schema, { type: 'null' }] });
 const animation = array(object({ assetId: id, durationMs: positive }));
+const hotspot = { hotspotId: id, label: { type:'string', minLength:1 }, area: rect };
 const avatarModel = object({
   avatarId: id, label: { type:'string', minLength:1, maxLength:32 },
   views: object({ up:id, down:id, left:id, right:id }),
@@ -48,7 +49,10 @@ export const mapSchema = {
       portals: array(object({ portalId: id, doorId: id, area: rect, destinationSceneId: id, destinationSpawnId: id })),
       presentationSurfaces: array(object({ surfaceId: id, objectId: id, area: rect })),
       colliders: array(object({ colliderId: id, area: rect })),
-      interactions: array(object({ hotspotId: id, kind: { enum: ['board','computer'] }, label: { type:'string', minLength:1 }, area: rect })),
+      interactions: array({oneOf:[
+        object({ ...hotspot, kind: { enum: ['board','meeting'] } }),
+        object({ ...hotspot, kind: { const:'computer' }, seat:point })
+      ]}),
       windows: array(rect), train: object({ assetId: id, travelMs: positive, pauseMs: positive }),
       board: object({ cleanAssetId: id, dirtyAssetId: id, position: point, scale: positive, flipX: { type:'boolean' } })
     }))

@@ -2530,6 +2530,18 @@
           }
         },
         {
+          "hotspotId": "meeting",
+          "kind": "meeting",
+          "label": "Reunión Scrum",
+          "area": {
+            "shape": "rect",
+            "x": 1388,
+            "y": 368,
+            "width": 484,
+            "height": 540
+          }
+        },
+        {
           "hotspotId": "workstation-1",
           "kind": "computer",
           "label": "Escritorio 1",
@@ -2538,7 +2550,11 @@
             "x": 604,
             "y": 496,
             "width": 280,
-            "height": 96
+            "height": 112
+          },
+          "seat": {
+            "x": 732,
+            "y": 452
           }
         },
         {
@@ -2550,7 +2566,11 @@
             "x": 1036,
             "y": 496,
             "width": 280,
-            "height": 96
+            "height": 112
+          },
+          "seat": {
+            "x": 1192,
+            "y": 452
           }
         },
         {
@@ -2562,7 +2582,11 @@
             "x": 604,
             "y": 824,
             "width": 280,
-            "height": 96
+            "height": 112
+          },
+          "seat": {
+            "x": 732,
+            "y": 780
           }
         },
         {
@@ -2574,7 +2598,11 @@
             "x": 1036,
             "y": 824,
             "width": 280,
-            "height": 96
+            "height": 112
+          },
+          "seat": {
+            "x": 1192,
+            "y": 780
           }
         }
       ],

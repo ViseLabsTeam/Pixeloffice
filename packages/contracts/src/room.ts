@@ -1,6 +1,7 @@
 import type { Appearance } from './appearance';
 import type { Paper, Ink, DrawingChange } from './drawing';
 import type { Direction, Point } from './map';
+import type { BoardCommand, Proposal, Task } from './task-board';
 
 export const roomPath = '/office/live';
 export const invitePattern = /^[A-Za-z0-9_-]{24}$/;
@@ -9,21 +10,20 @@ export const maxTasks = 40;
 export const maxFiles = 20;
 export type Profile = { name:string; look:Appearance };
 export type Pose = { id:string; position:Point; direction:Direction; moving:boolean; seq:number };
-export type Member = Profile & Pose & { online:boolean };
+export type Member = Profile & Pose & { online:boolean; desk:string };
 export type Message = { id:number; author:string; sender:string; text:string; time:number };
-export type Task = { id:number; title:string; owner:string; done:boolean; revision:number; source?:string };
 export type Resource = { id:number; title:string; url:string; author:string };
-export type RoomData = { members:Member[]; messages:Message[]; tasks:Task[]; files:Resource[]; paper:Paper };
+export type RoomData = { members:Member[]; messages:Message[]; tasks:Task[]; stories:Proposal[]; files:Resource[]; paper:Paper };
 export type Step = { type:'step'; x:number; y:number; dt:number; seq:number };
 export type ClientEvent =
   | { type:'enter'; invite:string; token:string; profile:Profile; map:string }
   | { type:'profile'; profile:Profile }
+  | { type:'desk'; id:string }
   | Step | { type:'reset' | 'leave' }
   | { type:'ink'; ink:Ink }
   | { type:'edit'; action:'undo'|'redo'|'clear'; last:number }
   | { type:'chat'; text:string }
-  | { type:'add'; title:string; source:string }
-  | { type:'task'; id:number; revision:number; action:'claim'|'release'|'done'|'reopen'|'remove' }
+  | BoardCommand
   | { type:'share'; title:string; url:string }
   | { type:'unshare'; id:number };
 export type ServerEvent =
@@ -33,6 +33,7 @@ export type ServerEvent =
   | { type:'drawing'; change:DrawingChange }
   | { type:'message'; message:Message }
   | { type:'tasks'; tasks:Task[] }
+  | { type:'stories'; stories:Proposal[]; created:boolean }
   | { type:'files'; files:Resource[] }
   | { type:'error'|'closed'; message:string };
 

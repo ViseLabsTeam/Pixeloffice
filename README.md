@@ -14,12 +14,22 @@ En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. D
 
 1. Elegí **Crear sala con equipo** y **Copiar invitación**. Para probar en una misma máquina, abrí el enlace en otra pestaña y elegí **Unirme a la sala**. Un enlace de localhost o 127.0.0.1 solo funciona en esa computadora. Para usar varios dispositivos todos necesitan acceso al mismo servidor.
 2. Abrí **Equipo** o pulsá **T**. En [Sala](capturas/sala.png) se ven las personas, el chat y el pizarrón compartido. En [Tareas](capturas/tareas.png) podés agregar, tomar, soltar, terminar, reabrir y eliminar tareas terminadas.
-3. En cualquiera de las cuatro computadoras usá **E** o el botón que aparece al acercarte. [Archivos](capturas/archivos.png) abre Docs, Sheets, Slides y Drive en otra pestaña. Se pueden compartir enlaces a documentos y repositorios en la sala. Cada servicio mantiene sus propios permisos.
+3. En cualquiera de las cuatro computadoras usá **E** o el botón que aparece al acercarte. [Tu personaje se sienta frente al monitor y tu mascota se acuesta al lado](capturas/escritorio.png). El equipo ve quién ocupa cada puesto. Al cerrar el panel volvés a caminar desde donde estabas. [Archivos](capturas/archivos.png) abre Docs, Sheets, Slides y Drive en otra pestaña. Se pueden compartir enlaces a documentos y repositorios en la sala. Cada servicio mantiene sus propios permisos.
 4. En **Código** escribí `organización/repositorio` para consultar hasta diez issues y PR públicos recientes de GitHub, o pegá directamente el enlace a un issue o PR. **Agregar al tablero** crea una tarea en la sala. Terminarla no modifica GitHub.
 
 Quien tenga el enlace puede entrar y ver el contenido mientras haya plazas. La sala se elimina al salir todos, al vencer las reservas de reconexión, a las cuatro horas o al reiniciar el servidor. Cámara, micrófono, presentación de pantalla y mascota permanecen locales. La transmisión de medios, Snake y Pong siguen pendientes.
 
 Cuentas, equipos persistentes, horarios, OAuth/APIs de Google, editor de mapas y tienda están fuera del alcance. Ver [inventario y faltantes de arte](docs/assets.md).
+
+## Planificar historias en la sala de reuniones
+
+Acercate a la mesa de la derecha y pulsá **E** o tocá **Reunión Scrum**. También podés abrir **Equipo → Scrum** desde cualquier lugar para sumarte a la planificación.
+
+1. En **Nueva historia** escribí el requerimiento del cliente, el rol, qué quiere lograr y para qué. Agregá criterios de aceptación que el equipo pueda comprobar y elegí **Crear historia**.
+2. [Estimá el esfuerzo](capturas/scrum.png) eligiendo una carta de 1, 2, 3, 5, 8, 13 o 21 puntos. Podés cambiarla hasta que alguien elija **Revelar votos**. Antes de revelar, cada persona ve su propia carta y el total de votos.
+3. Si hay diferencias, conversen en **Sala** y elijan **Otra ronda** o seleccionen el puntaje acordado. **Pasar a Tareas** conserva el pedido, la historia, los criterios y los puntos. Desde **Scrum** podés ver cuántos puntos se completaron.
+
+La sala admite 12 historias en estimación y 40 tareas. Cualquier integrante puede revelar, iniciar otra ronda, confirmar el acuerdo o descartar una propuesta. El tablero individual queda separado del compartido y se conserva al entrar y salir de una sala. Volver al inicio o recargar la página borra el tablero individual.
 
 ## Ejecutar
 
@@ -30,7 +40,7 @@ npm ci
 npm run dev
 ```
 
-Abrir `http://127.0.0.1:5173`, elegir un avatar y un nombre y pulsar **Entrar a la oficina**. WASD/flechas o arrastrar sobre el escenario para moverse; E o un toque corto para abrir el pizarrón cercano o consultar la zona del escritorio. R vuelve al punto de entrada y conserva el dibujo. **Escape o el engranaje** abren la configuración; el movimiento se detiene mientras haya un panel abierto. El escenario llena el área visible y conserva la proporción del arte; la cámara sigue al avatar cuando la relación de pantalla recorta una parte del mapa.
+Abrí `http://127.0.0.1:5173`, elegí un avatar y un nombre y pulsá **Entrar a la oficina**. Movete con WASD, flechas o arrastrando sobre el escenario. Usá E o un toque corto cerca del pizarrón, una computadora o la mesa de reuniones. R vuelve al punto de entrada y conserva el dibujo. **Escape o el engranaje** abren la configuración. El movimiento se detiene mientras haya un panel abierto. El escenario llena el área visible y conserva la proporción del arte. La cámara sigue al avatar cuando la relación de pantalla recorta una parte del mapa.
 
 ## Menú y configuración
 
