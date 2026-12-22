@@ -1,0 +1,115 @@
+import { type Direction } from '@pixel-office/contracts';
+import { type Companion, type PetAction, type PetConfig } from '../engine/companion';
+
+const faces={
+  cat:[
+    '.##........##.','.#o#......#o#.','.#op######po#.','.#ppooccoopp#.',
+    '.#oococcocoo#.','#oooccooccooo#','#ooowwwwwwooo#','#oo#wwwwww#oo#',
+    '#wo#wwwwww#ow#','#wwwwo##owwww#','.#ppwwrrwwpp#.','..#wwwrrwww#..','...########...'
+  ],
+  dog:[
+    '....######....','..##oooooo##..','.#ccooowwooc#.','#cccoowwwoocc#',
+    '#ccboowwwwooc#','#ccboowwwwobc#','#cbowwwwwwobc#','#cb#wwwwww#bc#',
+    '.#b#wwwwww#b#.','..#ww####ww#..','..#www##www#..','...#wwppww#...','....##rr##....'
+  ]
+};
+const sideFaces={
+  cat:['.#......##..','.#o#...#o#..','.#op###po#..','.#ppoooooo#.','.#oocococo#.','#oooccooooo#','#ooocooowww#','#ooccoww#ww#','#oooowww#ww#','#ooowwwwwww#','.#oowwppwwr#','..#wwwwwww#.','...#######..'],
+  dog:['...#####....','..#ooooo#...','.#occcooo#..','.#cccccooo#.','#obccccoow#.','#obccccoow#.','#obcccoowww#','#obbbcoo#ww#','#oobbwoo#ww#','#ooowwwwww##','.#oowwwwww##','..#wwwwppw#.','...####rr#..']
+};
+const backFaces={
+  cat:['.##........##.','.#o#......#o#.','.#oo######oo#.','.#oooooccooo#.','.#oococcocoo#.','#oooccooccooo#','#ocooooooooco#','#oocoooooocoo#','#ooocoooocooo#','#cooooooooooc#','.#cooooooooc#.','..#cccccccc#..','...########...'],
+  dog:['....######....','..##oooooo##..','.#ccoooooocc#.','#cccooooooccc#','#ccboooooobcc#','#ccboooooobcc#','#cboooooooobc#','#cboooooooobc#','.#boooooooob#.','..#cooooooc#..','..#cooooooc#..','...#cccccc#...','....######....']
+};
+
+const sprites=new Map<string,HTMLCanvasElement>();
+const ink='#29233d';
+function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boolean,happy:boolean){
+  const key=[kind,direction,phase,walk,happy].join('-');
+  const existing=sprites.get(key);
+  if(existing)return existing;
+  const canvas=document.createElement('canvas');
+  canvas.width=24;canvas.height=22;
+  const ctx=canvas.getContext('2d')!;
+  const colors:Record<string,string>={
+    '#':ink,w:'#fff3d4',o:kind==='dog'?'#df9956':'#ffb04e',c:kind==='dog'?'#9a4f3d':'#d76835',
+    b:'#673849',p:'#ff937b',r:'#be4857',t:'#297886',a:'#70d7bd',g:'#ffda68'
+  };
+  const paint=(x:number,y:number,rows:string[])=>{
+    for(const [j,line] of rows.entries())for(const [i,c] of [...line].entries()){
+      if(c==='.')continue;
+      ctx.fillStyle=colors[c]!;
+      ctx.fillRect(x+i,y+j,1,1);
+    }
+  };
+  if(kind==='none')return canvas;
+  const side=direction==='left'||direction==='right';
+  const back=direction==='up';
+  const bob=walk&&phase%2?1:0;
+  if(direction==='left'){ctx.translate(24,0);ctx.scale(-1,1);}
+  const tail=()=>{
+    const x=side?0:back?11:16;
+    paint(x,11-bob-(phase===1?1:0),side?
+      ['.###....','#ww#....','#co#....','.#oo#...','..#co###','...#cooo','....####']:
+      ['....###.','....#ww#','....#oc#','...#coo#','###ooc#.','oocc##..','####....']);
+  };
+  if(!back)tail();
+  paint(side?4:6,10-bob,side?
+    ['..###########..','.#oocoocoowww#.','#ooocoocoowwt#.', '#ooocoocowwwt#.','#coooooowwwwg#.','#cooooowwwwww#.','.#ccwwwwwww##..','..#########....']:
+    ['..########..','.#oooooooo#.','#oooooooooo#','#cttttttttc#','#ctaattaatc#','#ocwwggwwco#','#ocwwwwwwco#','.#wwwwwwww#.','..########..']);
+  if(back)paint(7,15-bob,['coocoocooc','#coocoococ','.cccccccc.']);
+  const headX=side?11:5,headY=1-bob;
+  paint(headX,headY,side?sideFaces[kind]:back?backFaces[kind]:faces[kind]);
+  if(!back){
+    for(const eye of side?[8]:[3,10]){
+      if(happy)paint(headX+eye-1,headY+7,['w#w','#w#']);
+      else paint(headX+eye,headY+7,['w#','##']);
+    }
+  }
+  for(const [index,x] of (side?[5,9,13,16]:[7,13]).entries()){
+    const raised=walk&&(phase===1&&index%2===0||phase===3&&index%2===1);
+    paint(x,raised?15:17,['#oc#','#ww#','####']);
+  }
+  if(back)tail();
+  sprites.set(key,canvas);
+  return canvas;
+}
+
+export function petPortrait(kind:PetConfig['kind']){
+  const canvas=document.createElement('canvas');
+  canvas.width=24;canvas.height=22;
+  canvas.getContext('2d')!.drawImage(sprite(kind,'down',0,false,false),0,0);
+  return canvas;
+}
+
+const effects:Record<PetAction,string[]>={
+  pet:['.##..##.','#rr##rr#','#rwwrrr#','#rwrrrr#','.#rrrr#.','..#rr#..','...##...'],
+  play:['..####..','.#wwbb#.','#wwbbby#','#wbbyyy#','#bbyyyb#','#byyybb#','.#yybb#.','..####..'],
+  feed:['......##','.###.#oo','#gggggo#','#gwwggg#','#gggggo#','.###.#oo','......##']
+};
+function effect(ctx:CanvasRenderingContext2D,action:PetAction,x:number,y:number){
+  const colors:Record<string,string>={'#':ink,r:'#fa5264',w:'#fff8eb',b:'#58cdd3',y:'#f4975d',g:'#ffbe48',o:'#db763e'};
+  effects[action].forEach((line,j)=>[...line].forEach((c,i)=>{
+    if(c!=='.'){ctx.fillStyle=colors[c]!;ctx.fillRect(x+i*4,y+j*4,4,4);}
+  }));
+}
+
+export function drawPet(ctx:CanvasRenderingContext2D,pet:Companion) {
+  const {position,action,actionTime:t,walking,direction}=pet;
+  const x=Math.round(position.x),y=Math.round(position.y);
+  const phase=Math.floor(performance.now()/(walking?110:420))%4;
+  const jump=action==='play'?Math.round(Math.abs(Math.sin(t*Math.PI*3/1.8))*7)*4:0;
+  const nod=action==='feed'?Math.round(Math.sin(t*13))*4:0;
+  ctx.save();
+  ctx.fillStyle='#35264455';
+  ctx.fillRect(x-31,y-6,62,9);ctx.fillRect(x-24,y-9,48,15);
+  const sheet=sprite(pet.config.kind,direction,phase,walking,action==='pet');
+  ctx.drawImage(sheet,x-48,y-80-jump+nod,96,88);
+  if(action){
+    const bob=Math.round(Math.sin(t*6)*2)*4;
+    if(action==='play')effect(ctx,action,x-16+Math.round(Math.sin(t*5)*9)*4,y-125-jump);
+    else if(action==='feed')effect(ctx,action,x-16,y-32+nod);
+    else effect(ctx,action,x-16,y-112+bob);
+  }
+  ctx.restore();
+}

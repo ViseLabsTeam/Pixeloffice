@@ -1,6 +1,8 @@
-export type DrawingTool='pen'|'eraser'|'line'|'rectangle'|'ellipse';
-type Point={x:number;y:number};
-type Stroke={pointer:number;before:ImageData;start:Point;last:Point;tool:DrawingTool;color:string;size:number;filled:boolean};
+import { maxPoints, type DrawingTool, type Ink, type Point } from '@pixel-office/contracts';
+import type { LiveRoom } from '../engine/live-room';
+export type { DrawingTool } from '@pixel-office/contracts';
+type Brush=Omit<Ink,'points'>&{start:Point;last:Point};
+type Stroke=Brush&{pointer:number;before:ImageData;samples:Point[]};
 const HISTORY_LIMIT=8;
 
 /** A fixed logical bitmap: CSS resizing never clears or resamples the document. */
@@ -10,6 +12,8 @@ export class DrawingSurface {
   private readonly undoStack:ImageData[]=[];
   private readonly redoStack:ImageData[]=[];
   private stroke:Stroke|undefined;
+  private room?:LiveRoom;
+  private privateSheet?:ImageData;
   tool:DrawingTool='pen';
   color='#263645';
   size=6;
@@ -26,7 +30,7 @@ export class DrawingSurface {
       if(this.stroke||event.button!==0||!event.isPrimary)return;
       event.preventDefault();canvas.focus({preventScroll:true});
       const point=this.point(event);
-      this.stroke={pointer:event.pointerId,before:this.snapshot(),start:point,last:point,tool:this.tool,color:this.color,size:this.size,filled:this.filled};
+      this.stroke={pointer:event.pointerId,before:this.snapshot(),start:point,last:point,samples:[],tool:this.tool,color:this.color,size:this.size,filled:this.filled};
       canvas.setPointerCapture(event.pointerId);this.draw(point);
     },options);
     canvas.addEventListener('pointermove',event=>{
@@ -43,8 +47,35 @@ export class DrawingSurface {
     window.addEventListener('blur',()=>this.finishStroke(),options);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.finishStroke();},options);
   }
-  get canUndo(){return this.undoStack.length>0;}
-  get canRedo(){return this.redoStack.length>0;}
+  get canUndo(){return this.room?this.room.data.paper.lines.at(-1)?.author===this.room.id:this.undoStack.length>0;}
+  get canRedo(){return this.room?this.room.data.paper.redo.at(-1)?.author===this.room.id:this.redoStack.length>0;}
+  get canClear(){return this.room?this.room.data.paper.lines.length>0:this.dirty;}
+  sync(room?:LiveRoom){
+    if(room&&!this.room){this.finishStroke();this.privateSheet=this.snapshot();}
+    if(!room&&this.room){
+      this.finishStroke(false);
+      this.context.putImageData(this.privateSheet!,0,0);
+      this.privateSheet=undefined;this.room=undefined;this.changed();return;
+    }
+    this.room=room;
+    if(!room||this.stroke)return;
+    this.context.clearRect(0,0,this.canvas.width,this.canvas.height);
+    for(const line of room.data.paper.lines){
+      const start={x:line.points[0]!,y:line.points[1]!};
+      const brush={...line,start,last:start};
+      for(let i=2;i<line.points.length;i+=2)this.paint(brush,{x:line.points[i]!,y:line.points[i+1]!});
+    }
+    this.changed();
+  }
+  private edit(action:'undo'|'redo'|'clear'){
+    if(!this.room)return false;
+    const page=this.room.data.paper;
+    const last=(action==='redo'?page.redo:page.lines).at(-1)?.id;
+    if(last&&(action!=='clear'||window.confirm('¿Limpiar el pizarrón para toda la sala? Esta acción no se puede deshacer.'))){
+      this.room.send({type:'edit',action,last});
+    }
+    return true;
+  }
   private point(event:PointerEvent):Point{
     const rect=this.canvas.getBoundingClientRect();
     return {x:Math.max(0,Math.min(this.canvas.width,(event.clientX-rect.left)*this.canvas.width/rect.width)),
@@ -53,8 +84,16 @@ export class DrawingSurface {
   private snapshot(){return this.context.getImageData(0,0,this.canvas.width,this.canvas.height);}
   private draw(point:Point){
     const stroke=this.stroke;if(!stroke)return;
+    const shape=stroke.tool!=='pen'&&stroke.tool!=='eraser';
+    if(shape)this.context.putImageData(stroke.before,0,0);
+    if(this.room&&!shape){
+      stroke.samples.push(point);
+      if(stroke.samples.length>maxPoints*2)stroke.samples=stroke.samples.filter((_,i)=>i%2===0);
+    }
+    this.paint(stroke,point);
+  }
+  private paint(stroke:Brush,point:Point){
     const ctx=this.context,shape=stroke.tool!=='pen'&&stroke.tool!=='eraser';
-    if(shape)ctx.putImageData(stroke.before,0,0);
     ctx.save();ctx.globalCompositeOperation=stroke.tool==='eraser'?'destination-out':'source-over';
     ctx.strokeStyle=stroke.color;ctx.fillStyle=stroke.color;ctx.lineWidth=stroke.size;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
     if(stroke.tool==='rectangle'){
@@ -82,21 +121,37 @@ export class DrawingSurface {
     const stroke=this.stroke;if(!stroke)return;
     this.stroke=undefined;
     if(this.canvas.hasPointerCapture(stroke.pointer))this.canvas.releasePointerCapture(stroke.pointer);
+    if(this.room){
+      if(commit){
+        const {tool,color,size,filled,samples,start,last}=stroke;
+        const path=samples.length>1?[...samples,last]:[start,last];
+        const count=Math.min(path.length,maxPoints);
+        const points:number[]=[];
+        for(let i=0;i<count;i++){
+          const p=path[Math.round(i*(path.length-1)/(count-1))]!;
+          points.push(Math.round(p.x),Math.round(p.y));
+        }
+        this.room.send({type:'ink',ink:{tool,color,size,filled,points}});
+      }
+      this.sync(this.room);return;
+    }
     if(!commit){this.context.putImageData(stroke.before,0,0);return;}
     const after=this.snapshot();
     if(after.data.some((value,index)=>value!==stroke.before.data[index]))this.pushUndo(stroke.before);
     this.changed(after);
   }
   undo(){
-    this.finishStroke();const previous=this.undoStack.pop();if(!previous)return;
+    this.finishStroke();if(this.edit('undo'))return;
+    const previous=this.undoStack.pop();if(!previous)return;
     this.redoStack.push(this.snapshot());this.context.putImageData(previous,0,0);this.changed(previous);
   }
   redo(){
-    this.finishStroke();const next=this.redoStack.pop();if(!next)return;
+    this.finishStroke();if(this.edit('redo'))return;
+    const next=this.redoStack.pop();if(!next)return;
     this.undoStack.push(this.snapshot());this.context.putImageData(next,0,0);this.changed(next);
   }
   clear(){
-    this.finishStroke();if(!this.dirty)return;
+    this.finishStroke();if(this.edit('clear')||!this.dirty)return;
     this.pushUndo(this.snapshot());this.context.clearRect(0,0,this.canvas.width,this.canvas.height);this.changed();
   }
   reset(){

@@ -6,7 +6,7 @@ import { dragScene, enterOffice } from './scene-controls';
 const map=JSON.parse(readFileSync('packages/contracts/data/demo-map.json','utf8')) as MapBundle;
 const scene=map.scenes[0]!;
 const all=sceneColliders(map,scene,initialDoors(map));
-const desk=scene.objects.find(item=>item.objectId==='west-desk')!;
+const desk=scene.objects.find(item=>item.objectId==='desk-1')!;
 const deskAsset=assetById(map,desk.assetId);
 const table=objectRect(deskAsset.colliders[0]!,deskAsset,desk.position);
 const bookshelf=scene.colliders.find(item=>item.colliderId==='center-bookshelf-base')!.area;
@@ -30,14 +30,14 @@ async function drive(page:Page,control:'keyboard'|'joystick',vector:Point){
 }
 
 for(const control of ['keyboard','joystick'] as const){
-  test(`oficina mixta: tablero desde cinco ángulos con ${control}`,async({page},info)=>{
+  test(`estudio: tablero desde cinco ángulos con ${control}`,async({page},info)=>{
     test.skip(control==='keyboard'&&info.project.name==='mobile','Teclado de escritorio');
     const attempts=[
-      {name:'atrás',start:{x:320,y:470},vector:{x:0,y:1}},
-      {name:'delante',start:{x:320,y:750},vector:{x:0,y:-1}},
-      {name:'izquierda',start:{x:180,y:580},vector:{x:1,y:0}},
-      {name:'derecha',start:{x:430,y:580},vector:{x:-1,y:0}},
-      {name:'diagonal',start:{x:195,y:475},vector:{x:1,y:1}}
+      {name:'atrás',start:{x:720,y:360},vector:{x:0,y:1}},
+      {name:'delante',start:{x:660,y:560},vector:{x:0,y:-1}},
+      {name:'izquierda',start:{x:600,y:460},vector:{x:1,y:0}},
+      {name:'derecha',start:{x:920,y:460},vector:{x:-1,y:0}},
+      {name:'diagonal',start:{x:600,y:365},vector:{x:1,y:1}}
     ];
     for(const attempt of attempts){
       await startAt(page,attempt.start);await drive(page,control,attempt.vector);
@@ -49,11 +49,11 @@ for(const control of ['keyboard','joystick'] as const){
       if(attempt.name==='izquierda')expect(result.x).toBeLessThanOrEqual(table.x-15);
       if(attempt.name==='derecha')expect(result.x).toBeGreaterThanOrEqual(table.x+table.width+15);
     }
-    if(control==='keyboard'&&info.project.name==='desktop')await page.screenshot({path:'test-results/office-v5-colliders.png'});
+    if(control==='keyboard'&&info.project.name==='desktop')await page.screenshot({path:'test-results/office-v6-colliders.png'});
   });
-  test(`oficina mixta: biblioteca integrada con ${control}`,async({page},info)=>{
+  test(`estudio: biblioteca integrada con ${control}`,async({page},info)=>{
     test.skip(control==='keyboard'&&info.project.name==='mobile','Teclado de escritorio');
-    await startAt(page,{x:780,y:450});await drive(page,control,{x:0,y:-1});
+    await startAt(page,{x:660,y:380});await drive(page,control,{x:0,y:-1});
     expect((await feet(page)).y).toBeGreaterThanOrEqual(bookshelf.y+bookshelf.height+12);
   });
 }

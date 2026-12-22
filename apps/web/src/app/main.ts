@@ -1,5 +1,9 @@
 import '../ui/styles.css';
-import { canOccupy } from '@pixel-office/contracts';
+import { Wardrobe } from '../ui/wardrobe';
+import { models } from '../avatar/art';
+import { LiveRoom } from '../engine/live-room';
+import { Work } from '../ui/work';
+import { canOccupy, type Point } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import { Input } from '../engine/input';
 import { LocalWorld } from '../engine/world';
@@ -55,6 +59,7 @@ function updateInterface() {
   canvas.dataset.playerName = world.displayName;
   const door = world.nearbyDoor();
   const interaction = world.nearbyInteraction();
+  work.near(interaction?.kind==='computer'?interaction.label:'');
   const message = door ? `${world.doors[door.doorId] ? 'Cerrar' : 'Abrir'} puerta · E o un toque` : interaction?.kind === 'board' ? 'Abrir el pizarrón · E o un toque' : interaction ? `${interaction.label} · E o un toque` : 'Movete con WASD, flechas o arrastrando sobre la oficina.';
   if (hint.textContent !== message) hint.textContent = message;
 }
@@ -62,12 +67,18 @@ function wake() {
   if (trainTimer) { clearTimeout(trainTimer); trainTimer = 0; }
   if (!frame && ready && !disposed && !document.hidden) frame = requestAnimationFrame(tick);
 }
-function action() {
+function action(tap?:Point) {
   if (!ready || openPanels.size || !menu.entered || world.transitioning) return;
+  if(tap && world.companion && renderer.hitPet(world.companion,tap)){
+    wardrobe.openPet();
+    return;
+  }
   const message = world.toggleDoor();
   if (message) notify(message);
   else if (world.nearbyInteraction()?.kind === 'board') {
     board.open(); notify('Pizarrón abierto.');
+  } else if(world.nearbyInteraction()?.kind==='computer'){
+    work.open('files',world.nearbyInteraction()!.label);
   } else {
     const result = world.activateInteraction();
     if (result) notify(result);
@@ -76,6 +87,8 @@ function action() {
 }
 const input = new Input(canvas,wake,action,{
   r: () => { void resetWorld(); },
+  p: () => wardrobe.openPet(),
+  t: () => work.open(),
   c: () => { void localMedia.toggle('camera'); },
   m: () => { void localMedia.toggle('microphone'); },
   escape: () => menu.openSettings()
@@ -88,10 +101,51 @@ const board = new BoardPanel(screenShare,{
   blocked: blocked => blockControls('board',blocked),
   changed: dirty => { world.boardDirty=dirty;updateInterface();wake(); }
 });
+let look=models[0]!.look;
+const live:LiveRoom=new LiveRoom({
+  world:()=>world,
+  profile:()=>({name:world.displayName,look}),
+  redraw:wake,
+  update:event=>{
+    if(event==='drawing'||event==='joined')board.sync(live);
+    if(event==='drawing')return;
+    if(event==='state'&&(live.state==='failed'||live.state==='solo'))board.sync();
+    renderer.sharing=live.online;
+    renderer.peers=live.online?live.data.members.filter(m=>m.online&&m.id!==live.id):[];
+    work.update(event);
+    const pending=live.state==='connecting'||live.state==='retrying';
+    if(pending!==openPanels.has('connecting'))blockControls('connecting',pending);
+  },
+  notice:text=>{
+    if(board.isOpen)element('board-message').textContent=text;
+    else work.notice(text);
+  }
+});
+const work:Work=new Work(live,on=>blockControls('work',on),()=>board.open(),controller.signal);
+const wardrobe = new Wardrobe(demoMap,{
+  select: (model,appearance,custom) => {
+    if(look!==appearance){look=appearance;live.setProfile();}
+    world.avatar=model;
+    renderer.customAtlas=custom;
+    canvas.dataset.avatar=custom?'custom':model.avatarId;
+    wake();
+  },
+  pet: (config,action) => {
+    if(world.companion?.config.kind!==config.kind)world.setPet(config);
+    else world.companion.config=config;
+    if(action&&world.companion){
+      world.companion.react(action);
+      notify(config.name+({pet:' recibe una caricia.',play:' juega con la pelota.',feed:' disfruta su premio.'})[action]);
+    }
+    wake();
+  },
+  blocked: blocked=>blockControls('pet',blocked)
+},controller.signal);
 const menu = new OfficeMenu(audio,localMedia,{
-  nameChanged: name => { world.displayName = name; canvas.dataset.playerName = name; },
+  enter:shared=>work.enter(shared),
+  nameChanged: name => { world.displayName = name; canvas.dataset.playerName = name;live.setProfile(); },
   blocked: blocked => blockControls('menu',blocked),
-  leave: () => { board.reset();screenShare.stop();void resetWorld(); },
+  leave: () => { work.exit();board.reset();screenShare.stop();void resetWorld(); },
   present: () => board.open('screen')
 });
 menu.start();
@@ -109,19 +163,24 @@ function tick(time: number) {
   lastTime = time;
   const vector = input.vector();
   world.step(vector,seconds);
+  live.step(vector,seconds);
   if (!openPanels.size && menu.entered) void transition();
   const nextTrainFrameMs = renderer.draw(world,seconds);
   updateInterface();
-  if (vector.x || vector.y) wake();
+  if (vector.x || vector.y || world.companion?.walking || world.companion?.action) wake();
   else {
     lastTime = 0;
-    if (nextTrainFrameMs !== null) trainTimer = window.setTimeout(wake,Math.max(1,Math.ceil(nextTrainFrameMs)));
+    const delay=world.companion?Math.min(420,nextTrainFrameMs??420):nextTrainFrameMs;
+    if (delay!==null) trainTimer=window.setTimeout(wake,Math.max(1,Math.ceil(delay)));
   }
 }
 async function resetWorld() {
   if (world.transitioning || !ready) return;
+  live.send({type:'reset'});
   const next = new LocalWorld(demoMap);
   next.displayName = world.displayName;
+  next.avatar = world.avatar;
+  if(world.companion)next.setPet(world.companion.config);
   next.boardDirty = board.dirty;
   ready = false; menu.setReady(false); input.reset();
   try {
@@ -139,7 +198,7 @@ document.addEventListener('visibilitychange',() => {
 function dispose() {
   if (disposed) return;
   disposed = true; ready = false; cancelAnimationFrame(frame); clearTimeout(trainTimer); frame = 0; trainTimer = 0;
-  controller.abort(); resize.disconnect(); input.destroy(); menu.destroy(); board.destroy(); screenShare.destroy(); localMedia.destroy(); audio.destroy(); world.destroy(); renderer.destroy(); cache.destroy();
+  live.destroy();controller.abort(); resize.disconnect(); input.destroy(); menu.destroy(); board.destroy(); screenShare.destroy(); localMedia.destroy(); audio.destroy(); world.destroy(); renderer.destroy(); cache.destroy();
 }
 window.addEventListener('pagehide',event => {
   if (event.persisted) { cancelAnimationFrame(frame); clearTimeout(trainTimer); frame = 0; trainTimer = 0; input.reset(); screenShare.stop(); localMedia.stopAll(); audio.pauseMusic(); lastTime = 0; }

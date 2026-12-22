@@ -2,6 +2,9 @@ name: pixel-office
 
 services:
   app:
+    depends_on:
+      api:
+        condition: service_healthy
     build:
       context: .
       dockerfile: Dockerfile
@@ -14,7 +17,6 @@ services:
       retries: 3
       start_period: 5s
   api:
-    profiles: [api]
     build:
       context: .
       dockerfile: docker/api.Dockerfile

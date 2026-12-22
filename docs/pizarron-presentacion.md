@@ -1,6 +1,8 @@
 # Pizarrón y presentación de pantalla
 
-Implementación local del 2026-10-09. El editor y la captura funcionan en el navegador; sesiones compartidas, sincronización de trazos y envío de la presentación a otros participantes siguen pendientes.
+El editor funciona en modo individual o compartido. La captura y la presentación de pantalla siguen siendo locales.
+
+Desde **Equipo → Sala** podés abrir el pizarrón compartido. El servidor conserva hasta 160 trazos de hasta 120 puntos cada uno y distribuye los cambios en orden al soltar el puntero. Las personas que llegan reciben el dibujo actual. En la sala solo se puede deshacer el último trazo si es propio y rehacerlo mientras nadie dibuje encima. Limpiar pide confirmación, afecta a todos y vacía el historial. El dibujo individual queda separado y vuelve al abandonar la sala.
 
 ## Dibujar
 

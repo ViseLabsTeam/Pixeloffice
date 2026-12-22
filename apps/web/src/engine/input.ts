@@ -13,7 +13,7 @@ export class Input {
   private enabled = true;
   private readonly movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 
-  constructor(private readonly zone: HTMLElement, private readonly wake: () => void, action: () => void, shortcuts: Record<string, () => void> = {}) {
+  constructor(private readonly zone: HTMLElement, private readonly wake: () => void, action: (tap?:Point) => void, shortcuts: Record<string, () => void> = {}) {
     const options = { signal: this.controller.signal };
     window.addEventListener('keydown', event => {
       if (!this.enabled || capturesInput(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -40,7 +40,7 @@ export class Input {
       this.updateStick(event);
       const tap = !this.dragged;
       this.resetStick();
-      if (tap) action();
+      if (tap) action({x:event.clientX,y:event.clientY});
     }, options);
     zone.addEventListener('pointercancel', release, options);
     zone.addEventListener('lostpointercapture', release, options);

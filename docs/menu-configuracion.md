@@ -2,13 +2,27 @@
 
 Implementación local incorporada el 2026-10-09. No implementa todavía sesiones compartidas ni llamadas entre participantes.
 
+## Crear un avatar
+
+Elegí un modelo de partida y pulsá **Personalizar avatar** en el inicio o en **Configuración → Perfil**. Las pestañas agrupan pelo y piel, rasgos de la cara, ropa y accesorios. El botón **+** de cada fila permite elegir un color libre. Los lentes se pueden combinar con aros o auriculares.
+
+Las flechas giran la vista previa y **Caminar** muestra los pasos. **Restablecer** recupera el diseño que abriste. Cerrá con la X o Escape para descartar cambios.
+
+El nombre del diseño identifica al avatar en tu colección y es independiente de tu nombre en la oficina. **Guardar avatar** crea un diseño a partir de un modelo base o actualiza el que abriste. Usá **Guardar copia** para conservar ambas versiones. **Eliminar** pide confirmación y solo aparece para diseños propios.
+
+## Elegir una mascota
+
+En la entrada o en **Configuración → Perfil**, abrí **Mascota**, elegí **Gato**, **Perro** o **Sin mascota** y guardá. Podés ponerle un nombre de hasta 16 caracteres. La mascota te sigue y te deja pasar. Durante el recorrido, tocala o pulsá **P** para **Acariciar**, **Jugar** o **Dar premio**.
+
+Los diseños, el avatar seleccionado y la mascota se guardan en `localStorage` con la clave `pixel-office.collection.v1`. Al volver usá el mismo perfil, protocolo, dominio y puerto. Los datos se pierden al borrar el almacenamiento del sitio o terminar una sesión privada. Si el navegador bloquea el guardado, el menú muestra un aviso.
+
 ## Uso
 
-1. Escribir un nombre de 2 a 24 caracteres y entrar. La entrada espera a que se cargue el escenario; cámara y micrófono son opcionales.
+1. Elegir un avatar, escribir un nombre de 2 a 24 caracteres y entrar. La cámara y el micrófono son opcionales.
 2. Abrir **Configuración** desde el inicio o con **Escape / engranaje** dentro de la oficina.
 3. Elegir **Perfil**, **Audio**, **Cámara**, **Pantalla** o **Música**. Las pestañas admiten flechas, Inicio y Fin; el diálogo mantiene el foco dentro del menú.
-4. Cambiar nombre con **Guardar**. Los volúmenes y repetición se aplican al instante. **Listo**, la X o Escape regresan al inicio o al recorrido según desde dónde se abrió.
-5. **Salir al inicio** apaga cámara y micrófono, detiene música y presentación, limpia el dibujo y reinicia el recorrido. Nombre y niveles siguen disponibles en esta pestaña.
+4. Cambiar el nombre con **Guardar**. El avatar, los volúmenes y la repetición se aplican al instante. **Listo**, la X o Escape regresan al inicio o al recorrido según desde dónde se abrió.
+5. **Salir al inicio** apaga cámara y micrófono, detiene música y presentación, limpia el dibujo y reinicia el recorrido. El nombre, el avatar y los niveles siguen disponibles en esta pestaña.
 
 El avatar no recibe teclas ni arrastres mientras el menú está abierto. Los colliders, posiciones, escalas y orden de los muebles conservan su configuración existente.
 

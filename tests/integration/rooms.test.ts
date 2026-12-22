@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { once } from 'node:events';
+import { demoMap } from '@pixel-office/contracts/demo';
+import { models } from '@pixel-office/contracts/appearance';
+import { resourceLink, roomPath, type ServerEvent } from '@pixel-office/contracts';
+import { buildApp } from '../../apps/api/src/app';
+
+type Of<T extends ServerEvent['type']>=ServerEvent&{type:T};
+let app:ReturnType<typeof buildApp>;
+let base:string;
+const clients:WebSocket[]=[];
+beforeEach(async()=>{
+  app=buildApp();
+  base=await app.listen({host:'127.0.0.1',port:0});
+});
+afterEach(async()=>{
+  for(const ws of clients.splice(0))ws.terminate();
+  await app.close();
+});
+
+async function connect(invite='',token='',extra={}){
+  const socket=new WebSocket(base.replace('http:','ws:')+roomPath,{origin:base});
+  clients.push(socket);
+  const events:ServerEvent[]=[];
+  socket.on('message',data=>events.push(JSON.parse(data.toString())));
+  let requestId=0;
+  const send=(value:{type:string;[key:string]:unknown})=>{
+    const packet=['enter','step','leave'].includes(value.type)?value:{requestId:++requestId,...value};
+    socket.send(JSON.stringify(packet));
+  };
+  const take=async<T extends ServerEvent['type']>(type:T):Promise<Of<T>>=>{
+    const limit=Date.now()+3500;
+    while(Date.now()<limit){
+      const index=events.findIndex(e=>e.type===type);
+      if(index>=0)return events.splice(index,1)[0] as Of<T>;
+      await new Promise(resolve=>setTimeout(resolve,8));
+    }
+    throw new Error('Evento ausente: '+type);
+  };
+  await once(socket,'open');
+  send({type:'enter',invite,token,map:demoMap.mapVersion,profile:{name:'Luz',look:models[0]!.look},...extra});
+  return {socket,send,take,events};
+}
+
+describe('salas temporales en el servidor de la API',()=>{
+  it('resuelve ingresos concurrentes, cuenta reservas y valida una única presencia por credencial',async()=>{
+    const first=await connect(),joined=await first.take('joined');
+    const guests=await Promise.all(Array.from({length:10},()=>connect(joined.invite)));
+    await expect.poll(()=>guests.flatMap(c=>c.events).filter(m=>m.type==='joined').length).toBe(9);
+    await expect.poll(()=>guests.some(c=>c.events.some(m=>m.type==='closed'))).toBe(true);
+    const full=guests.find(c=>c.events.some(m=>m.type==='closed'));
+    expect(full).toBeDefined();
+    expect((await full!.take('closed')).message).toMatch(/llena/);
+    const duplicate=await connect(joined.invite,joined.token);
+    expect((await duplicate.take('closed')).message).toContain('otra pestaña');
+    first.socket.close();await once(first.socket,'close');
+    const waiting=await connect(joined.invite);
+    expect((await waiting.take('closed')).message).toMatch(/llena/);
+    const reconnected=await connect(joined.invite,joined.token);
+    const actor=await reconnected.take('joined');
+    expect(actor.id).toBe(joined.id);
+    expect(actor.data.members).toHaveLength(10);
+    expect(JSON.stringify(actor.data)).not.toContain(joined.token);
+    reconnected.send({type:'leave'});await once(reconnected.socket,'close');
+    const replacement=await connect(joined.invite);
+    expect((await replacement.take('joined')).data.members).toHaveLength(10);
+  });
+  it('separa salas, conserva el historial al entrar y elimina el estado al salir la última persona',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const other=await connect(),b=await other.take('joined');
+    const wrong=await connect(b.invite,a.token);
+    expect((await wrong.take('closed')).message).toContain('reserva');
+    const invalid=await connect(a.invite,'',{role:'admin'});
+    expect((await invalid.take('closed')).message).toMatch(/inválida/);
+    one.send({type:'chat',text:'borrador'});
+    one.socket.send(JSON.stringify({type:'chat',text:'borrador',requestId:1}));
+    one.send({type:'add',title:'Llamar',source:''});
+    one.send({type:'ink',ink:{tool:'pen',size:6,color:'#102030',filled:false,points:[1,1,30,30]}});
+    const task=(await one.take('tasks')).tasks[0]!;
+    one.send({type:'task',id:task.id,revision:1,action:'claim'});
+    const two=await connect(a.invite),joined=await two.take('joined');
+    expect(joined.data.messages[0]?.text).toBe('borrador');
+    expect(joined.data.messages).toHaveLength(1);
+    expect(joined.data.tasks[0]?.owner).toBe(a.id);
+    expect(joined.data.paper.lines).toHaveLength(1);
+    two.send({type:'task',id:task.id,revision:1,action:'claim'});
+    expect((await two.take('error')).message).toMatch(/cambió/);
+    two.send({type:'edit',last:joined.data.paper.lines[0]!.id,action:'undo'});
+    expect((await two.take('error')).message).toContain('pizarrón');
+    expect(other.events).toHaveLength(0);
+    one.send({type:'leave'});
+    expect((await two.take('tasks')).tasks[0]?.owner).toBe('');
+    expect((await two.take('roster')).members).toHaveLength(1);
+    two.send({type:'leave'});await once(two.socket,'close');
+    const closed=await connect(a.invite);
+    expect((await closed.take('closed')).message).toContain('terminó');
+  });
+  it('evalúa movimiento en el servidor y descarta datos inyectados y trazos inválidos',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const two=await connect(a.invite);await two.take('joined');
+    one.send({type:'step',x:1,y:0,dt:0.1,seq:1,position:{x:0,y:0}});
+    one.send({type:'chat',text:'otro',sender:'alguien'});
+    one.send({type:'share',title:'falso',url:'https://example.com'});
+    one.send({type:'ink',ink:{tool:'pen',size:6,color:'#ffffff',filled:false,points:[0,0,2000,2000]}});
+    for(let i=0;i<4;i++)await one.take('error');
+    one.send({type:'step',x:1,y:0,dt:.1,seq:1});
+    const motion=await two.take('motion');
+    expect(motion.poses[0]?.position.x).toBe(a.data.members[0]!.position.x+24);
+    expect(two.events).toHaveLength(0);
+  });
+  it('acepta únicamente destinos permitidos y elimina parámetros y fragmentos',()=>{
+    expect(resourceLink('https://docs.google.com/document/u/0/d/abcdefghij/edit?foo=123#title')?.url)
+      .toBe('https://docs.google.com/document/d/abcdefghij/edit');
+    expect(resourceLink('https://github.com/org/project/issues/12')?.kind).toBe('GitHub');
+    for(const value of ['http://github.com/org/project','https://github.com.ejemplo.com/org/project',
+      'https://someone@github.com/user/repo','javascript:alert(1)','https://docs.google.com/redirect',
+      'https://github.com/foo/bar/pull/xxx'])expect(resourceLink(value)).toBeUndefined();
+  });
+});

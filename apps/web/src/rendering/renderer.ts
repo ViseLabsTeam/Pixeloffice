@@ -1,4 +1,9 @@
-import { assetById, isBehindObject, objectRect, spriteRect, worldRect, type Direction, type MapBundle, type Scene, type SceneObject } from '@pixel-office/contracts';
+import { type Companion, petFeet } from '../engine/companion';
+import { drawPet } from './pet';
+import { avatarCanvas } from '../avatar/atlas';
+import { directions, frameWidth, frameHeight } from '../avatar/art';
+import type { Member } from '@pixel-office/contracts';
+import { type Point, assetById, isBehindObject, objectRect, spriteRect, worldRect, type Direction, type MapBundle, type Scene, type SceneObject } from '@pixel-office/contracts';
 import { type LocalWorld } from '../engine/world';
 import { type AssetCache } from './assets';
 
@@ -9,6 +14,33 @@ export class Renderer {
   private sceneId='';
   private animationDirection: Direction | undefined;
   private animationTime=0;
+  customAtlas?: HTMLCanvasElement;
+  peers:Member[]=[];
+  sharing=false;
+  private sheets=new Map<string,{signature:string;canvas:HTMLCanvasElement}>();
+  private tag(name:string,feet:Point,self=false){
+    const ctx=this.context;
+    ctx.save();
+    ctx.font='bold 17px monospace';ctx.textAlign='center';
+    const width=Math.min(224,Math.ceil(ctx.measureText(name).width)+22);
+    const x=Math.round(feet.x-width/2),y=Math.round(feet.y-168);
+    ctx.fillStyle='#10222dea';ctx.fillRect(x,y,width,29);
+    ctx.fillStyle=self?'#f4bc7c':'#a1dfb8';ctx.fillRect(x,y+27,width,3);
+    ctx.fillText(name,x+width/2,y+20,width-12);
+    ctx.restore();
+  }
+  private drawPeer(member:Member){
+    const signature=JSON.stringify(member.look);
+    let sheet=this.sheets.get(member.id);
+    if(sheet?.signature!==signature){
+      sheet={signature,canvas:avatarCanvas(member.look)};
+      this.sheets.set(member.id,sheet);
+    }
+    const frame=member.moving?1+Math.floor(performance.now()/145)%2:0;
+    const area=spriteRect(this.map,this.map.avatar.models[0]!.views[member.direction],member.position);
+    this.context.drawImage(sheet.canvas,frameWidth*frame,frameHeight*directions.indexOf(member.direction),
+      frameWidth,frameHeight,Math.round(area.x),Math.round(area.y),area.width,area.height);
+  }
   private trainEpoch: number | undefined;
   constructor(private readonly canvas:HTMLCanvasElement,private readonly map:MapBundle,private readonly cache:AssetCache){
     const context=canvas.getContext('2d');
@@ -29,26 +61,27 @@ export class Renderer {
     context.drawImage(this.cache.get(asset.assetId),source.x,source.y,source.width,source.height,0,0,this.floor.width,this.floor.height);
   }
   private drawTrain(scene:Scene):number|null{
-    if(!scene.trainFrames.length||!scene.windows.length)return null;
-    const duration=scene.trainFrames.reduce((sum,frame)=>sum+frame.durationMs,0);
-    const pause=15_000;
-    const slotDuration=duration+pause;
+    if(!scene.windows.length)return null;
+    const {assetId,travelMs,pauseMs}=scene.train;
+    const asset=assetById(this.map,assetId);
+    const {x,y,width,height}=asset.sourceRect;
+    const left=Math.min(...scene.windows.map(w=>w.x));
+    const right=Math.max(...scene.windows.map(w=>w.x+w.width));
     const now=performance.now();
     this.trainEpoch??=now;
-    const phase=(now-this.trainEpoch)%(slotDuration*scene.windows.length);
-    const slot=Math.floor(phase/slotDuration);
-    let elapsed=phase-slot*slotDuration;
-    if(elapsed>=duration)return slotDuration-elapsed;
-    let selected=scene.trainFrames[0]!;
-    for(const frame of scene.trainFrames){selected=frame;if(elapsed<frame.durationMs)break;elapsed-=frame.durationMs;}
-    const image=this.cache.get(selected.assetId);
+    const elapsed=(now-this.trainEpoch)%(travelMs+pauseMs);
+    if(elapsed>=travelMs)return travelMs+pauseMs-elapsed;
+    const distance=right-left+width*asset.worldScale;
+    const trainX=right-Math.round(distance*elapsed/travelMs/asset.worldScale)*asset.worldScale;
     const context=this.context;
-    const opening=scene.windows[scene.windows.length-1-slot]!;
     context.save();
-    context.beginPath();context.rect(opening.x,opening.y,opening.width,opening.height);context.clip();
-    context.drawImage(image,0,0,image.naturalWidth,image.naturalHeight,opening.x,opening.y,opening.width,opening.height);
+    context.beginPath();
+    for(const w of scene.windows)context.rect(w.x,w.y,w.width,w.height);
+    context.clip();
+    context.drawImage(this.cache.get(assetId),x,y,width,height,trainX,scene.windows[0]!.y,
+      width*asset.worldScale,height*asset.worldScale);
     context.restore();
-    return selected.durationMs-elapsed;
+    return 1000/30;
   }
   private drawBoard(scene:Scene,dirty:boolean){
     const context=this.context,board=scene.board;
@@ -65,17 +98,21 @@ export class Renderer {
   }
   private avatarAsset(world:LocalWorld,seconds:number){
     const {direction}=world;
-    if(!world.moving){this.animationDirection=undefined;this.animationTime=0;return this.map.avatar.views[direction];}
+    if(!world.moving){this.animationDirection=undefined;this.animationTime=0;return world.avatar.views[direction];}
     if(this.animationDirection!==direction){this.animationDirection=direction;this.animationTime=0;}
-    const frames=this.map.avatar.animations[direction];
+    const frames=world.avatar.animations[direction];
     const duration=frames.reduce((sum,frame)=>sum+frame.durationMs,0);
     this.animationTime=(this.animationTime+seconds*1000)%duration;
     let elapsed=this.animationTime;
     for(const frame of frames){if(elapsed<frame.durationMs)return frame.assetId;elapsed-=frame.durationMs;}
     return frames[0]!.assetId;
   }
-  private objectBehind(object:SceneObject,world:LocalWorld):boolean{
-    return isBehindObject(assetById(this.map,object.assetId),object.position,world.position);
+  hitPet(pet:Companion,tap:Point):boolean{
+    const {left,top,width,height}=this.canvas.getBoundingClientRect();
+    const scale=Number(this.canvas.dataset.worldScale);
+    const x=(tap.x-left)*this.canvas.width/width/scale+Number(this.canvas.dataset.cameraX);
+    const y=(tap.y-top)*this.canvas.height/height/scale+Number(this.canvas.dataset.cameraY);
+    return Math.abs(x-pet.position.x)<=48 && y>=pet.position.y-84 && y<=pet.position.y+12;
   }
   private drawObject(object:SceneObject){
     const asset=assetById(this.map,object.assetId),source=asset.sourceRect;
@@ -116,6 +153,10 @@ export class Renderer {
     context.strokeStyle='#76baff';
     for(const area of scene.windows)context.strokeRect(area.x,area.y,area.width,area.height);
     context.setLineDash([]);
+    if(world.companion){
+      const paws=worldRect(petFeet,world.companion.position);
+      context.strokeStyle='#ffaad6';context.strokeRect(paws.x,paws.y,paws.width,paws.height);
+    }
     const foot=worldRect(this.map.avatar.footCollider,world.position);
     context.fillStyle='#aaff76aa';context.fillRect(foot.x,foot.y,foot.width,foot.height);
     context.strokeStyle='#aaff76';context.strokeRect(foot.x,foot.y,foot.width,foot.height);
@@ -147,14 +188,34 @@ export class Renderer {
     context.drawImage(this.floor,0,0);
     const nextTrainFrameMs=this.drawTrain(scene);
     this.drawBoard(scene,world.boardDirty);
-    const objects=[...scene.objects].sort((a,b)=>assetById(this.map,a.assetId).renderOrder-assetById(this.map,b.assetId).renderOrder);
-    const behindAvatar=new Set(objects.filter(object=>this.objectBehind(object,world)).map(object=>object.objectId));
-    // The left desk must cover its chair even when the avatar is behind only the chair.
-    if(behindAvatar.has('west-chair'))behindAvatar.add('west-desk');
-    for(const object of objects)if(!behindAvatar.has(object.objectId))this.drawObject(object);
-    context.drawImage(this.cache.get(avatarId),source.x,source.y,source.width,source.height,
-      Math.round(avatarRect.x),Math.round(avatarRect.y),avatarRect.width,avatarRect.height);
-    for(const object of objects)if(behindAvatar.has(object.objectId))this.drawObject(object);
+    const objects=[...scene.objects].sort((a,b)=>assetById(this.map,a.assetId).renderOrder-assetById(this.map,b.assetId).renderOrder || a.position.y-b.position.y);
+    const pet=world.companion;
+    const actors=[{feet:position,paint:()=>context.drawImage(this.customAtlas??this.cache.get(avatarId),
+      source.x,source.y,source.width,source.height,Math.round(avatarRect.x),Math.round(avatarRect.y),avatarRect.width,avatarRect.height)}];
+    if(pet){
+      actors.push({feet:pet.position,paint:()=>drawPet(context,pet)});
+    }
+    for(const key of this.sheets.keys())if(!this.peers.some(m=>m.id===key))this.sheets.delete(key);
+    for(const peer of this.peers)actors.push({feet:peer.position,paint:()=>this.drawPeer(peer)});
+    actors.sort((a,b)=>a.feet.y-b.feet.y);
+    this.canvas.dataset.peers=String(this.peers.length);
+    this.canvas.dataset.pet=pet?.config.kind??'none';
+    this.canvas.dataset.petAction=pet?.action??'';
+    this.canvas.dataset.petX=pet?String(pet.position.x):'';
+    this.canvas.dataset.petY=pet?String(pet.position.y):'';
+    // Preserve furniture order within each band, even if only one actor is behind it.
+    let remaining=objects;
+    for(const actor of actors){
+      remaining=remaining.filter(object=>{
+        if(isBehindObject(assetById(this.map,object.assetId),object.position,actor.feet))return true;
+        this.drawObject(object);
+        return false;
+      });
+      actor.paint();
+    }
+    for(const object of remaining)this.drawObject(object);
+    for(const peer of this.peers)this.tag(peer.name,peer.position);
+    if(this.sharing)this.tag(world.displayName+' · vos',position,true);
     this.drawDebugGeometry(scene,world);
     return nextTrainFrameMs;
   }

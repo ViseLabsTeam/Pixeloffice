@@ -1,0 +1,56 @@
+import type { Appearance } from './appearance';
+import type { Paper, Ink, DrawingChange } from './drawing';
+import type { Direction, Point } from './map';
+
+export const roomPath = '/office/live';
+export const invitePattern = /^[A-Za-z0-9_-]{24}$/;
+export const maxChat = 60;
+export const maxTasks = 40;
+export const maxFiles = 20;
+export type Profile = { name:string; look:Appearance };
+export type Pose = { id:string; position:Point; direction:Direction; moving:boolean; seq:number };
+export type Member = Profile & Pose & { online:boolean };
+export type Message = { id:number; author:string; sender:string; text:string; time:number };
+export type Task = { id:number; title:string; owner:string; done:boolean; revision:number; source?:string };
+export type Resource = { id:number; title:string; url:string; author:string };
+export type RoomData = { members:Member[]; messages:Message[]; tasks:Task[]; files:Resource[]; paper:Paper };
+export type Step = { type:'step'; x:number; y:number; dt:number; seq:number };
+export type ClientEvent =
+  | { type:'enter'; invite:string; token:string; profile:Profile; map:string }
+  | { type:'profile'; profile:Profile }
+  | Step | { type:'reset' | 'leave' }
+  | { type:'ink'; ink:Ink }
+  | { type:'edit'; action:'undo'|'redo'|'clear'; last:number }
+  | { type:'chat'; text:string }
+  | { type:'add'; title:string; source:string }
+  | { type:'task'; id:number; revision:number; action:'claim'|'release'|'done'|'reopen'|'remove' }
+  | { type:'share'; title:string; url:string }
+  | { type:'unshare'; id:number };
+export type ServerEvent =
+  | { type:'joined'; id:string; invite:string; token:string; requestId:number; data:RoomData }
+  | { type:'roster'; members:Member[] }
+  | { type:'motion'; poses:Pose[] }
+  | { type:'drawing'; change:DrawingChange }
+  | { type:'message'; message:Message }
+  | { type:'tasks'; tasks:Task[] }
+  | { type:'files'; files:Resource[] }
+  | { type:'error'|'closed'; message:string };
+
+// URLs are reconstructed from a small set of document paths, never reflected verbatim.
+export function resourceLink(raw:string) {
+  if (typeof raw !== 'string' || raw.length>1024) return;
+  let url:URL;
+  try { url=new URL(raw); } catch { return; }
+  if (url.protocol!=='https:' || url.port || url.username || url.password) return;
+  if(url.hostname==='docs.google.com'){
+    const match=/^\/(document|spreadsheets|presentation)\/(?:u\/\d+\/)?d\/([\w-]{10,200})(?:\/(?:edit|view|preview|copy|present)?)?$/.exec(url.pathname);
+    if(!match)return;
+    const kind=match[1]==='document'?'Docs':match[1]==='spreadsheets'?'Sheets':'Slides';
+    return {kind,url:'https://docs.google.com/'+match[1]+'/d/'+match[2]+'/edit'};
+  }
+  if(url.hostname==='github.com'){
+    const match=/^\/([a-z0-9-]{1,39})\/([a-z0-9_.-]{1,100})(?:\/(issues|pull)\/([1-9]\d{0,9}))?\/?$/i.exec(url.pathname);
+    if(!match)return;
+    return {kind:'GitHub',url:'https://github.com/'+match[1]+'/'+match[2]+(match[3]?'/'+match[3]+'/'+match[4]:'')};
+  }
+}

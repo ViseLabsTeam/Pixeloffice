@@ -1,3 +1,6 @@
+import { parseAppearance, type Appearance } from '../avatar/art';
+import { type PetConfig } from '../engine/companion';
+
 export interface Preferences {
   displayName: string;
   microphoneVolume: number;
@@ -5,11 +8,23 @@ export interface Preferences {
   musicVolume: number;
   musicLoop: boolean;
 }
+export interface SavedAvatar {
+  id:string;
+  name:string;
+  look:Appearance;
+}
+export interface Collection {
+  avatarId:string;
+  avatars:SavedAvatar[];
+  pet:PetConfig;
+}
 
 const key='pixel-office.preferences.v1';
+export const collectionKey='pixel-office.collection.v1';
 const defaults:Preferences={displayName:'',microphoneVolume:100,voicesVolume:80,musicVolume:35,musicLoop:true};
 const level=(value:unknown,fallback:number,max=100)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(max,value)):fallback;
 export const cleanName=(value:string)=>value.replace(/[\u0000-\u001f\u007f]/g,'').trim().replace(/\s+/g,' ').slice(0,24);
+export const shortName=(value:unknown,fallback:string)=>(typeof value==='string'?cleanName(value).slice(0,16):'')||fallback;
 
 export function loadPreferences():Preferences {
   try {
@@ -20,6 +35,48 @@ export function loadPreferences():Preferences {
   } catch { return {...defaults}; }
 }
 export function savePreferences(value:Preferences){
-  // Only this browser tab's session. Media permissions/playback are never restored.
+  // Keep the participant name and sound preferences scoped to a single tab.
   try { sessionStorage.setItem(key,JSON.stringify(value)); } catch { /* Storage can be unavailable. */ }
+}
+
+export function parseCollection(value:unknown):Collection {
+  const saved=(value??{}) as Partial<Collection>;
+  const avatars:SavedAvatar[]=[];
+  const ids=new Set<string>();
+  if(Array.isArray(saved.avatars))for(const entry of saved.avatars){
+    if(typeof entry?.id!=='string'||!/^custom(-[a-z0-9-]+)?$/.test(entry.id)||ids.has(entry.id))continue;
+    const look=parseAppearance(entry.look);
+    if(!look)continue;
+    ids.add(entry.id);
+    avatars.push({id:entry.id,name:shortName(entry.name,'Avatar '+(avatars.length+1)),look});
+  }
+  const kind=saved.pet?.kind;
+  return {
+    avatarId:typeof saved.avatarId==='string'?saved.avatarId:'',
+    avatars,
+    pet:{kind:kind==='dog'||kind==='none'?kind:'cat',name:shortName(saved.pet?.name,'Miga')}
+  };
+}
+
+export function saveCollection(collection:Collection):boolean {
+  try {localStorage.setItem(collectionKey,JSON.stringify(collection));return true;}
+  catch {return false;}
+}
+
+export function loadCollection():{data:Collection;unavailable:boolean} {
+  let unavailable=false;
+  try {
+    const raw=localStorage.getItem(collectionKey);
+    if(raw!==null)return {data:parseCollection(JSON.parse(raw)),unavailable:false};
+  } catch {unavailable=true;}
+  const data=parseCollection({});
+  // Upgrade the single design from the previous tab-only editor, if present.
+  try {
+    const legacy=JSON.parse(sessionStorage.getItem(key)||'{}');
+    const look=parseAppearance(legacy?.customAvatar);
+    if(look)data.avatars.push({id:'custom',name:'Mío',look});
+    if(typeof legacy?.avatarId==='string')data.avatarId=legacy.avatarId;
+    if(look||data.avatarId)unavailable=!saveCollection(data);
+  } catch { /* Anonymous sessions work without browser storage. */ }
+  return {data,unavailable};
 }
