@@ -1,5 +1,5 @@
 import { parseAppearance, type Appearance } from '../avatar/art';
-import { type PetConfig } from '../engine/companion';
+import { petStyles, type PetConfig } from '../engine/companion';
 
 export interface Preferences {
   displayName: string;
@@ -53,10 +53,11 @@ export function parseCollection(value:unknown):Collection {
     avatars.push({id:entry.id,name:shortName(entry.name,'Avatar '+(avatars.length+1)),look});
   }
   const kind=saved.pet?.kind;
+  const style=petStyles.find(id=>id===saved.pet?.style)??'classic';
   return {
     avatarId:typeof saved.avatarId==='string'?saved.avatarId:'',
     avatars,
-    pet:{kind:kind==='dog'||kind==='none'?kind:'cat',name:shortName(saved.pet?.name,'Miga')}
+    pet:{kind:kind==='dog'||kind==='none'?kind:'cat',name:shortName(saved.pet?.name,'Miga'),style}
   };
 }
 

@@ -1,5 +1,5 @@
 import { type Direction } from '@pixel-office/contracts';
-import { type Companion, type PetAction, type PetConfig } from '../engine/companion';
+import { type Companion, type PetAction, type PetConfig, type PetStyle } from '../engine/companion';
 
 const faces={
   cat:[
@@ -24,8 +24,15 @@ const backFaces={
 
 const sprites=new Map<string,HTMLCanvasElement>();
 const ink='#29233d';
-function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boolean,happy:boolean,sleeping=false){
-  const key=[kind,direction,phase,walk,happy,sleeping].join('-');
+// Fur, markings, ear shadow, muzzle, collar and trim share the same pixel masks in every pose.
+const coats={
+  gala: {o:'#494965',c:'#343450',b:'#242136',w:'#fff9ee',t:'#b12e51',a:'#ff6573'},
+  snow: {o:'#edf6ff',c:'#a7c7e2',b:'#6c83ab',w:'#ffffff',t:'#2763ad',a:'#52e2f2'},
+  bloom:{o:'#ffb3a0',c:'#d96175',b:'#9c405f',w:'#fff2da',t:'#268477',a:'#9deb99'},
+  royal:{o:'#b396ed',c:'#7650ac',b:'#513777',w:'#ffeedb',t:'#ad6131',a:'#ffd15e'}
+};
+function sprite(kind:PetConfig['kind'],style:PetStyle,direction:Direction,phase:number,walk:boolean,happy:boolean,sleeping=false){
+  const key=[kind,style,direction,phase,walk,happy,sleeping].join('-');
   const existing=sprites.get(key);
   if(existing)return existing;
   const canvas=document.createElement('canvas');
@@ -33,7 +40,8 @@ function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boo
   const ctx=canvas.getContext('2d')!;
   const colors:Record<string,string>={
     '#':ink,w:'#fff3d4',o:kind==='dog'?'#df9956':'#ffb04e',c:kind==='dog'?'#9a4f3d':'#d76835',
-    b:'#673849',p:'#ff937b',r:'#be4857',t:'#297886',a:'#70d7bd',g:'#ffda68'
+    b:'#673849',p:'#ff937b',r:'#be4857',t:'#297886',a:'#70d7bd',g:'#ffda68',
+    ...(style==='classic'?{}:coats[style])
   };
   const paint=(x:number,y:number,rows:string[])=>{
     for(const [j,line] of rows.entries())for(const [i,c] of [...line].entries()){
@@ -43,6 +51,23 @@ function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boo
     }
   };
   if(kind==='none')return canvas;
+  const side=direction==='left'||direction==='right';
+  const back=direction==='up';
+  const bob=walk&&phase%2?1:0;
+  const accessory=()=>{
+    const headX=sleeping?10:side?11:5,top=sleeping?5:0;
+    if(style==='royal'){
+      paint(headX+(side?2:3),top,['#..##..#','#g#gg#g#','#ggwwgg#','#agrrga#','.######.']);
+    }else if(style==='bloom'){
+      paint(headX+(back?8:0),top+1,['..##..','.#ww#.','#wggw#','#wggw#','.#ww#a','..##at']);
+    }else if(style==='gala'){
+      if(back&&!sleeping)paint(7,14-bob,['atttttttta','##########']);
+      else paint(sleeping?5:side?14:8,sleeping?13:13-bob,['##....##','#a####a#','#aattaa#','#t####t#','##....##']);
+    }else if(style==='snow'){
+      if(sleeping)paint(6,11,['.##.','#aa#','#ta#','#at#','#ta#','.##.']);
+      else paint(side?10:6,13-bob,['#aaaaaaaaaa#','#tttaattaat#','.#aa#######.','.#tt#.......','.#aa#.......','..##........']);
+    }
+  };
   if(sleeping){
     const breath=phase===1||phase===2?1:0;
     paint(0,11-breath,[
@@ -53,12 +78,10 @@ function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boo
     for(const x of [12,19])paint(x,13,['www','###']);
     paint(1,15,['.####.........','#wwcoo##.....#','#wwcoooo#####o','.##cccccoooooo','...###########']);
     paint(11,17,['.###..###.','#www##www#','##########']);
+    accessory();
     sprites.set(key,canvas);
     return canvas;
   }
-  const side=direction==='left'||direction==='right';
-  const back=direction==='up';
-  const bob=walk&&phase%2?1:0;
   if(direction==='left'){ctx.translate(24,0);ctx.scale(-1,1);}
   const tail=()=>{
     const x=side?0:back?11:16;
@@ -84,14 +107,15 @@ function sprite(kind:PetConfig['kind'],direction:Direction,phase:number,walk:boo
     paint(x,raised?15:17,['#oc#','#ww#','####']);
   }
   if(back)tail();
+  accessory();
   sprites.set(key,canvas);
   return canvas;
 }
 
-export function petPortrait(kind:PetConfig['kind']){
+export function petPortrait(kind:PetConfig['kind'],style:PetStyle){
   const canvas=document.createElement('canvas');
   canvas.width=24;canvas.height=22;
-  canvas.getContext('2d')!.drawImage(sprite(kind,'down',0,false,false),0,0);
+  canvas.getContext('2d')!.drawImage(sprite(kind,style,'down',0,false,false),0,0);
   return canvas;
 }
 
@@ -116,7 +140,7 @@ export function drawPet(ctx:CanvasRenderingContext2D,pet:Companion) {
   ctx.save();
   ctx.fillStyle='#35264455';
   ctx.fillRect(x-31,y-6,62,9);ctx.fillRect(x-24,y-9,48,15);
-  const sheet=sprite(pet.config.kind,direction,phase,walking,action==='pet',pet.sleeping);
+  const sheet=sprite(pet.config.kind,pet.config.style,direction,phase,walking,action==='pet',pet.sleeping);
   ctx.drawImage(sheet,x-48,y-80-jump+nod,96,88);
   if(pet.sleeping){
     const top=y-76-phase*4;

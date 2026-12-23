@@ -190,7 +190,7 @@
               <button id="open-presentation" class="pixel-button primary-button" type="button">Abrir presentación →</button>
               <p class="menu-note">El navegador te permite elegir qué capturar. En esta versión la vista es local.</p>
             </div>
-            <div class="setting-card"><h3>Un pizarrón para tus ideas</h3><p class="menu-note">Dentro de la oficina, acercate al pizarrón y pulsá E o tocá el escenario para abrir el lienzo.</p></div>
+            <div class="setting-card"><h3>Un pizarrón para tus ideas</h3><p class="menu-note">Tocá el pizarrón para dibujar. También podés acercarte y pulsar E o usar el botón que aparece.</p></div>
           </section>
           <section id="panel-music" role="tabpanel" aria-labelledby="tab-music" hidden>
             <div class="music-card">
@@ -228,6 +228,10 @@
       </div>
       <div class="pet-controls">
         <div id="pet-choices" role="group" aria-label="Elegir mascota"></div>
+        <div id="pet-style-picker">
+          <span id="pet-style-label">Estilo</span>
+          <div id="pet-styles" role="group" aria-labelledby="pet-style-label"></div>
+        </div>
         <label id="pet-label">Nombre de tu mascota
           <input id="pet-name" type="text" maxlength="16" autocomplete="off" />
         </label>

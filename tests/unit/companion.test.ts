@@ -2,7 +2,7 @@ import { describe,expect,it } from 'vitest';
 import { overlaps,worldRect,type Point } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import { LocalWorld } from '../../apps/web/src/engine/world';
-import { petFeet } from '../../apps/web/src/engine/companion';
+import { petFeet, petStyles } from '../../apps/web/src/engine/companion';
 import { parseCollection } from '../../apps/web/src/ui/preferences';
 import { models } from '../../apps/web/src/avatar/art';
 
@@ -12,7 +12,13 @@ describe('colección local',()=>{
     const saved=parseCollection({avatarId:'custom',avatars:[null,entry,entry,{...entry,id:'custom-1',look:null},
       {...entry,id:'bruno'},{...entry,id:'custom-2',name:'  Eva  '}],pet:{kind:'invalid'}});
     expect(saved.avatars.map(a=>a.name)).toEqual(['Sol','Eva']);
-    expect(saved.pet).toEqual({kind:'cat',name:'Miga'});
+    expect(saved.pet).toEqual({kind:'cat',name:'Miga',style:'classic'});
+  });
+  it('conserva los estilos conocidos y recupera el clásico en colecciones anteriores o dañadas',()=>{
+    const pet={kind:'dog',name:'Tilo'};
+    for(const style of petStyles)expect(parseCollection({pet:{...pet,style}}).pet).toEqual({...pet,style});
+    for(const style of [undefined,'toString',null,42])
+      expect(parseCollection({pet:{...pet,style}}).pet).toEqual({...pet,style:'classic'});
   });
 });
 
@@ -24,7 +30,7 @@ describe('mascota en la oficina',()=>{
       for(const side of [-1,0,1]){
         const start={x:desk.seat.x+side*64,y:desk.seat.y+(side?72:124)};
         world.position=start;
-        world.setPet({kind:side===1?'cat':'dog',name:'Sol'});
+        world.setPet({kind:side===1?'cat':'dog',name:'Sol',style:'snow'});
         const pet=world.companion!;
         world.useDesk(desk);
         for(let i=0;i<50;i++){
@@ -43,7 +49,7 @@ describe('mascota en la oficina',()=>{
   });
   it('sigue al dueño sin modificar su movimiento ni cortar esquinas',()=>{
     const player=new LocalWorld(demoMap),reference=new LocalWorld(demoMap);
-    player.setPet({kind:'cat',name:'Miga'});
+    player.setPet({kind:'cat',name:'Miga',style:'classic'});
     const pet=player.companion!;
     const path:[Point,number][]=[
       [{x:-1,y:0},90],[{x:0,y:-1},54],[{x:1,y:0},23],[{x:0,y:1},35],
@@ -69,14 +75,14 @@ describe('mascota en la oficina',()=>{
   });
   it('reacciona, vuelve al reposo y permite desactivar la compañía',()=>{
     const world=new LocalWorld(demoMap);
-    world.setPet({kind:'dog',name:'Tilo'});
+    world.setPet({kind:'dog',name:'Tilo',style:'gala'});
     for(const action of ['play','pet','feed'] as const){
       world.companion!.react(action);
       expect(world.companion!.action).toBe(action);
       for(let i=0;i<60;i++)world.step({x:0,y:0},1/30);
       expect(world.companion!.action).toBeUndefined();
     }
-    world.setPet({kind:'none',name:'Tilo'});
+    world.setPet({kind:'none',name:'Tilo',style:'gala'});
     expect(world.companion).toBeUndefined();
   });
 });

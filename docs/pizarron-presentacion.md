@@ -6,12 +6,12 @@ Desde **Equipo → Sala** podés abrir el pizarrón compartido. El servidor cons
 
 ## Dibujar
 
-1. Acercarse al pizarrón y pulsar **E**, o tocar el escenario desde su zona de interacción.
+1. Hacer clic o tocar directamente el pizarrón visible, incluso desde la mesa de reuniones. Al acercarse también se puede pulsar **E**, usar **Abrir el pizarrón** o dar un toque corto en el escenario. Arrastrar sigue moviendo al personaje.
 2. Elegir **Lápiz**, **Goma**, **Línea**, **Rectángulo** o **Elipse**. Dibujar con mouse, lápiz táctil o dedo.
 3. Elegir color de la paleta o del selector personalizado, grosor de 1–48 píxeles del documento y relleno para figuras.
 4. **Deshacer / Rehacer** recorren hasta ocho operaciones. **Limpiar** vacía el lienzo y también es reversible con Deshacer.
 5. **Guardar PNG** descarga una imagen de 960×540 con fondo blanco.
-6. **Escape / X** cierran el panel sin perder los trazos. **R** devuelve al avatar a la entrada y conserva el dibujo. Salir al inicio o recargar descarta el documento.
+6. **Escape** o **Cerrar pizarrón** cierran el panel sin perder los trazos. **R** devuelve al avatar a la entrada y conserva el dibujo. Salir al inicio o recargar descarta el documento.
 
 Atajos dentro del editor: **B** lápiz, **E** goma, **L** línea, **R** rectángulo, **O** elipse, **Ctrl/Cmd+Z** deshacer, **Ctrl/Cmd+Shift+Z** o **Ctrl/Cmd+Y** rehacer. No actúan mientras se edita un campo. El avatar permanece detenido mientras el panel está abierto.
 

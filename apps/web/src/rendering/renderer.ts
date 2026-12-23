@@ -1,9 +1,9 @@
-import { type Companion, petFeet } from '../engine/companion';
+import { petFeet } from '../engine/companion';
 import { drawPet } from './pet';
 import { avatarCanvas } from '../avatar/atlas';
 import { directions, frameWidth, frameHeight } from '../avatar/art';
 import type { Member } from '@pixel-office/contracts';
-import { type Point, assetById, isBehindObject, objectRect, spriteRect, worldRect, type Direction, type MapBundle, type Scene, type SceneObject } from '@pixel-office/contracts';
+import { type Point, assetById, contains, isBehindObject, objectRect, spriteRect, worldRect, type Direction, type MapBundle, type Scene, type SceneObject } from '@pixel-office/contracts';
 import { type LocalWorld } from '../engine/world';
 import { type AssetCache } from './assets';
 
@@ -129,12 +129,16 @@ export class Renderer {
     for(const frame of frames){if(elapsed<frame.durationMs)return frame.assetId;elapsed-=frame.durationMs;}
     return frames[0]!.assetId;
   }
-  hitPet(pet:Companion,tap:Point):boolean{
+  targetAt({scene,companion}:LocalWorld,tap:Point){
     const {left,top,width,height}=this.canvas.getBoundingClientRect();
     const scale=Number(this.canvas.dataset.worldScale);
     const x=(tap.x-left)*this.canvas.width/width/scale+Number(this.canvas.dataset.cameraX);
     const y=(tap.y-top)*this.canvas.height/height/scale+Number(this.canvas.dataset.cameraY);
-    return Math.abs(x-pet.position.x)<=48 && y>=pet.position.y-84 && y<=pet.position.y+12;
+    if(companion&&Math.abs(x-companion.position.x)<=48&&y>=companion.position.y-84&&y<=companion.position.y+12)return 'pet';
+    // The sprite is on the wall, above the walkable area used by the E key.
+    const board=scene.board,source=assetById(this.map,board.cleanAssetId).sourceRect;
+    const bounds=worldRect({...source,x:0,y:0},board.position,board.scale);
+    if(contains(bounds,{x,y}))return 'board';
   }
   private drawObject(object:SceneObject){
     const asset=assetById(this.map,object.assetId),source=asset.sourceRect;
@@ -249,6 +253,7 @@ export class Renderer {
     actors.sort((a,b)=>a.feet.y-b.feet.y);
     this.canvas.dataset.peers=String(this.peers.length);
     this.canvas.dataset.pet=pet?.config.kind??'none';
+    this.canvas.dataset.petStyle=pet?.config.style??'';
     this.canvas.dataset.petAction=pet?.action??'';
     this.canvas.dataset.desk=world.desk?.hotspotId??'';
     this.canvas.dataset.sleeping=String(!!pet?.sleeping);

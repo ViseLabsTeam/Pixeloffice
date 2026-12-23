@@ -88,7 +88,7 @@ export class Work {
     if(this.desk===label)return;
     this.desk=label;
     el('desk-prompt').hidden=!label||!this.entered;
-    el('desk-prompt').textContent=label+' · Abrir con E o tocar';
+    el('desk-prompt').textContent=label+' · E o un toque';
   }
   open(pane:Pane='chat',context=''){
     if(!this.entered||this.dialog.open)return;
