@@ -59,8 +59,8 @@ function updateInterface() {
   canvas.dataset.playerName = world.displayName;
   const door = world.nearbyDoor();
   const interaction = world.nearbyInteraction();
-  work.near(interaction&&interaction.kind!=='board'?interaction.label:'');
-  const message = door ? `${world.doors[door.doorId] ? 'Cerrar' : 'Abrir'} puerta · E o un toque` : interaction?.kind === 'board' ? 'Abrir el pizarrón · E o un toque' : interaction ? `${interaction.label} · E o un toque` : 'Movete con WASD, flechas o arrastrando sobre la oficina.';
+  work.near(interaction?.label??'');
+  const message = door ? `${world.doors[door.doorId] ? 'Cerrar' : 'Abrir'} puerta · E o un toque` : interaction ? `${interaction.label} · E o un toque` : 'Movete con WASD, flechas o arrastrando sobre la oficina.';
   if (hint.textContent !== message) hint.textContent = message;
 }
 function wake() {
@@ -69,14 +69,15 @@ function wake() {
 }
 function action(tap?:Point) {
   if (!ready || openPanels.size || !menu.entered || world.transitioning) return;
-  if(tap && world.companion && renderer.hitPet(world.companion,tap)){
+  const target=tap&&renderer.targetAt(world,tap);
+  if(target==='pet'){
     wardrobe.openPet();
     return;
   }
-  const message = world.toggleDoor();
+  const message = target==='board'?undefined:world.toggleDoor();
   const interaction=world.nearbyInteraction();
   if (message) notify(message);
-  else if (interaction?.kind === 'board') {
+  else if (target==='board'||interaction?.kind === 'board') {
     board.open(); notify('Pizarrón abierto.');
   } else if(interaction?.kind==='computer'){
     work.open('files',interaction.label);
@@ -90,6 +91,12 @@ function action(tap?:Point) {
   }
   wake();
 }
+canvas.addEventListener('pointermove',event=>{
+  if(event.pointerType==='mouse'){
+    const target=!event.buttons&&renderer.targetAt(world,{x:event.clientX,y:event.clientY});
+    canvas.style.cursor=target?'pointer':'';
+  }
+},{signal:controller.signal});
 const input = new Input(canvas,wake,action,{
   r: () => { void resetWorld(); },
   p: () => wardrobe.openPet(),

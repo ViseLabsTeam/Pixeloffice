@@ -1,6 +1,8 @@
 import { facing, overlaps, worldRect, type Direction, type Point, type Rect } from '@pixel-office/contracts';
 
-export interface PetConfig { kind:'cat'|'dog'|'none'; name:string }
+export const petStyles=['classic','gala','snow','bloom','royal'] as const;
+export type PetStyle=typeof petStyles[number];
+export interface PetConfig { kind:'cat'|'dog'|'none'; name:string; style:PetStyle }
 export type PetAction='pet'|'play'|'feed';
 export const petFeet:Rect={shape:'rect',x:-9,y:-7,width:18,height:7};
 const gap=78;

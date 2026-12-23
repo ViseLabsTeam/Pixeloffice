@@ -12,7 +12,9 @@ El nombre del diseño identifica al avatar en tu colección y es independiente d
 
 ## Elegir una mascota
 
-En la entrada o en **Configuración → Perfil**, abrí **Mascota**, elegí **Gato**, **Perro** o **Sin mascota** y guardá. Podés ponerle un nombre de hasta 16 caracteres. La mascota te sigue y te deja pasar. Durante el recorrido, tocala o pulsá **P** para **Acariciar**, **Jugar** o **Dar premio**.
+En la entrada o en **Configuración → Perfil**, abrí **Mascota** y elegí **Gato**, **Perro** o **Sin mascota**. Probá **Clásico**, **Gala** con moño, **Nieve** con bufanda, **Flor** o **Corona** en la vista previa. Podés ponerle un nombre de hasta 16 caracteres. Pulsá **Guardar** para confirmar o cerrá con **×** para descartar los cambios.
+
+La mascota te sigue y te deja pasar. Durante el recorrido, tocala o pulsá **P** para cambiarle el estilo. **Acariciar**, **Jugar** y **Dar premio** también guardan tu elección. Si tenías una mascota de una versión anterior, conserva su nombre y empieza con el estilo clásico.
 
 Los diseños, el avatar seleccionado y la mascota se guardan en `localStorage` con la clave `pixel-office.collection.v1`. Al volver usá el mismo perfil, protocolo, dominio y puerto. Los datos se pierden al borrar el almacenamiento del sitio o terminar una sesión privada. Si el navegador bloquea el guardado, el menú muestra un aviso.
 

@@ -2,7 +2,7 @@ import './wardrobe.css';
 import { type MapBundle, type AvatarModel } from '@pixel-office/contracts';
 import { models, type Appearance } from '../avatar/art';
 import { avatarCanvas, paintPreview } from '../avatar/atlas';
-import { type PetAction, type PetConfig } from '../engine/companion';
+import { petStyles, type PetAction, type PetConfig, type PetStyle } from '../engine/companion';
 import { petPortrait } from '../rendering/pet';
 import { collectionKey, loadCollection, saveCollection, shortName, type SavedAvatar } from './preferences';
 import { AvatarEditor } from './avatar-editor';
@@ -13,6 +13,7 @@ interface Callbacks {
   blocked:(on:boolean)=>void;
 }
 const petLabels={cat:'Gato',dog:'Perro',none:'Sin mascota'};
+const styleLabels={classic:'Clásico',gala:'Gala',snow:'Nieve',bloom:'Flor',royal:'Corona'};
 function portrait(look:Appearance){
   const canvas=document.createElement('canvas');
   paintPreview(canvas,avatarCanvas(look,true));
@@ -26,6 +27,7 @@ export class Wardrobe {
   private readonly editor:AvatarEditor;
   private editing?:SavedAvatar;
   private petKind:PetConfig['kind']='cat';
+  private petStyle:PetStyle='classic';
   private inOffice=false;
 
   constructor(private map:MapBundle, private callbacks:Callbacks, signal:AbortSignal) {
@@ -99,7 +101,7 @@ export class Wardrobe {
     }
     for(const button of document.querySelectorAll('.edit-pet')){
       button.replaceChildren();
-      if(pet.kind!=='none')button.append(petPortrait(pet.kind));
+      if(pet.kind!=='none')button.append(petPortrait(pet.kind,pet.style));
       button.append('Mascota');
     }
     this.select();
@@ -130,12 +132,19 @@ export class Wardrobe {
     for(const kind of Object.keys(petLabels) as PetConfig['kind'][]){
       const button=document.createElement('button');
       button.type='button';button.dataset.kind=kind;button.className='pixel-button';
-      if(kind!=='none')button.append(petPortrait(kind));
       button.append(petLabels[kind]);
       button.addEventListener('click',()=>{this.petKind=kind;this.previewPet();},{signal});
       choices.append(button);
     }
-    this.petName.addEventListener('input',()=>this.previewPet(),{signal});
+    const styles=this.petDialog.querySelector('#pet-styles')!;
+    for(const style of petStyles){
+      const button=document.createElement('button');
+      button.type='button';button.dataset.petStyle=style;button.className='pixel-button';
+      button.append(styleLabels[style]);
+      button.addEventListener('click',()=>{this.petStyle=style;this.previewPet();},{signal});
+      styles.append(button);
+    }
+    this.petName.addEventListener('input',()=>this.petCaption(),{signal});
     this.petDialog.querySelector('#pet-close')!.addEventListener('click',()=>this.petDialog.close(),{signal});
     this.petDialog.querySelector('#pet-save')!.addEventListener('click',()=>this.applyPet(),{signal});
     for(const item of this.petDialog.querySelectorAll<HTMLButtonElement>('[data-action]'))
@@ -146,24 +155,38 @@ export class Wardrobe {
     if(this.petDialog.open)return;
     this.inOffice=inOffice;
     this.petKind=this.saved.data.pet.kind;
+    this.petStyle=this.saved.data.pet.style;
     this.petName.value=this.saved.data.pet.name;
     this.previewPet();
     this.callbacks.blocked(true);
     this.petDialog.showModal();
   }
-  private previewPet(){
+  private petCaption(){
     const kind=this.petKind;
-    for(const item of this.petDialog.querySelectorAll<HTMLButtonElement>('[data-kind]'))
-      item.setAttribute('aria-pressed',String(item.dataset.kind===kind));
-    this.petDialog.querySelector('#pet-picture')!.replaceChildren(petPortrait(kind));
     this.petDialog.querySelector('#pet-caption')!.textContent=kind==='none'?petLabels.none:shortName(this.petName.value,petLabels[kind]);
+  }
+  private previewPet(){
+    const kind=this.petKind,style=this.petStyle;
+    for(const item of this.petDialog.querySelectorAll<HTMLButtonElement>('[data-kind]')){
+      const option=item.dataset.kind as PetConfig['kind'];
+      item.setAttribute('aria-pressed',String(option===kind));
+      if(option!=='none')item.replaceChildren(petPortrait(option,style),petLabels[option]);
+    }
+    document.getElementById('pet-style-picker')!.hidden=kind==='none';
+    if(kind!=='none')for(const item of this.petDialog.querySelectorAll<HTMLButtonElement>('[data-pet-style]')){
+      const option=item.dataset.petStyle as PetStyle;
+      item.setAttribute('aria-pressed',String(option===style));
+      item.replaceChildren(petPortrait(kind,option),styleLabels[option]);
+    }
+    this.petDialog.querySelector('#pet-picture')!.replaceChildren(petPortrait(kind,style));
+    this.petCaption();
     document.getElementById('pet-label')!.hidden=kind==='none';
     document.getElementById('pet-reactions')!.hidden=kind==='none'||!this.inOffice;
     document.getElementById('pet-tip')!.hidden=this.inOffice||kind==='none';
   }
   private applyPet(action?:PetAction){
     const kind=this.petKind;
-    const pet={kind,name:shortName(this.petName.value,this.saved.data.pet.name)};
+    const pet={kind,style:this.petStyle,name:shortName(this.petName.value,this.saved.data.pet.name)};
     this.saved.data.pet=pet;
     this.persist();this.render();
     this.callbacks.pet(pet,action);

@@ -8,7 +8,7 @@ Podés explorar la oficina de pixel art a solas o crear una [sala temporal para 
 
 **Personalizar avatar** abre el [editor por piezas](capturas/editor.png) en la entrada o en Perfil. Podés combinar peinados, ojos, bocas, accesorios y prendas con tonos independientes. Poné nombre a tu diseño y elegí **Guardar avatar** o **Guardar copia**. Tu [colección](capturas/coleccion.png), la selección y la mascota se conservan al cerrar el navegador en el mismo perfil y dirección.
 
-En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. Dentro de la oficina, tocá a tu mascota o pulsá **P** para [acariciarla](capturas/caricia.png), jugar o darle un premio.
+En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. Probá los estilos **Clásico**, **Gala**, **Nieve**, **Flor** y **Corona** y pulsá **Guardar**. Dentro de la oficina, tocá a tu mascota o pulsá **P** para cambiarle el estilo, [acariciarla](capturas/caricia.png), jugar o darle un premio.
 
 ## Trabajar con otras personas
 
@@ -54,7 +54,7 @@ Los diseños, la selección y la mascota se guardan en `localStorage` hasta que 
 
 ## Pizarrón
 
-Acercarse al pizarrón y pulsar **E** o tocar el escenario. Incluye lápiz, goma, línea, rectángulo, elipse, relleno de figuras, paleta, color personalizado y grosor. **Deshacer / Rehacer** conservan las últimas ocho operaciones; **Limpiar** también puede deshacerse. **Guardar PNG** descarga el dibujo con fondo blanco.
+Hacé clic o tocá el pizarrón cuando lo veas en la oficina. También podés acercarte y pulsar **E** o el botón **Abrir el pizarrón**. Incluye lápiz, goma, línea, rectángulo, elipse, relleno de figuras, paleta, color personalizado y grosor. **Deshacer / Rehacer** conservan las últimas ocho operaciones; **Limpiar** también puede deshacerse. **Guardar PNG** descarga el dibujo con fondo blanco.
 
 Al entrar en una sala se muestra el pizarrón compartido sin publicar el dibujo individual. Cada trazo se envía al soltar el puntero. Si el último trazo es tuyo, podés deshacerlo. **Limpiar** pide confirmación y borra el lienzo para toda la sala. Al salir de la sala vuelve tu dibujo individual. Salir al inicio o recargar descarta el dibujo individual. [Funcionamiento y archivos](docs/pizarron-presentacion.md).
 

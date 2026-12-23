@@ -44,6 +44,7 @@ test('pizarrón limpio y sucio mediante interacción',async({page},info)=>{
   await enterOffice(page);
   await expect(page.locator('#world')).toHaveAttribute('data-board','clean');
   await expect(page.locator('#hint')).toContainText('Abrir el pizarrón');
+  await expect(page.locator('#desk-prompt')).toContainText('Abrir el pizarrón');
   const panelSignature=()=>sceneSignature(page,{x:1650,y:126,width:170,height:78});
   const clean=await panelSignature();
   await page.keyboard.press('e');
@@ -56,7 +57,7 @@ test('pizarrón limpio y sucio mediante interacción',async({page},info)=>{
   await expect(page.locator('#hint')).toContainText('Abrir el pizarrón');
   await expect.poll(panelSignature).not.toBe(clean);
   await page.screenshot({path:`test-results/board-dirty-${info.project.name}.png`,fullPage:true});
-  await page.keyboard.press('e');
+  await page.locator('#desk-prompt').click();
   await expect(page.locator('#board-canvas')).toHaveAttribute('data-dirty','true');
   await page.locator('#board-clear').click();
   await page.locator('#board-close').click();
@@ -70,6 +71,29 @@ test('pizarrón limpio y sucio mediante interacción',async({page},info)=>{
   await expect(page.locator('#board-dialog')).toBeVisible();
   await page.locator('#board-close').click();
   await expect(page.locator('#world')).toHaveAttribute('data-board','clean');
+});
+test('un toque en el pizarrón abre el lienzo incluso desde la mesa de Scrum',async({page},info)=>{
+  await page.goto('/?debug=colliders&x=1812&y=425');
+  await enterOffice(page);
+  const world=page.locator('#world');
+  await expect(page.locator('#desk-prompt')).toContainText('Reunión Scrum');
+  const position=await world.evaluate(node=>{
+    const canvas=node as HTMLCanvasElement,{cameraX,cameraY,worldScale}=canvas.dataset;
+    return {x:(1738-Number(cameraX))*Number(worldScale)*canvas.clientWidth/canvas.width,
+      y:(176-Number(cameraY))*Number(worldScale)*canvas.clientHeight/canvas.height};
+  });
+  if(info.project.name==='mobile')await world.tap({position});
+  else {
+    await world.hover({position});
+    await expect(world).toHaveCSS('cursor','pointer');
+    await world.click({position});
+  }
+  await expect(page.locator('#board-canvas')).toBeVisible();
+  await expect(page.locator('#work')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#board-dialog')).toBeHidden();
+  await page.keyboard.press('e');
+  await expect(page.locator('#pane-scrum')).toBeVisible();
 });
 test('arrastrar el escenario mueve y se detiene al soltar',async({page})=>{
   await page.goto('/');await expect(page.locator('#world')).toHaveAttribute('data-ready','true');await enterOffice(page);
