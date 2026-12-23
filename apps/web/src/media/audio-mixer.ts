@@ -1,4 +1,5 @@
 const clamp=(value:number,max=100)=>Math.max(0,Math.min(max,Number.isFinite(value)?value:0));
+const cozyUrl='/assets/music/cafe-junto-al-tren.mp3';
 
 export class AudioMixer extends EventTarget {
   private context:AudioContext|undefined;
@@ -17,26 +18,35 @@ export class AudioMixer extends EventTarget {
   private fileSource:MediaElementAudioSourceNode|undefined;
   private readonly fileAudio=new Audio();
   private fileUrl:string|undefined;
-  private fileName='';
+  private track:'cozy'|'ambient'|File='cozy';
   private playRequest=0;
   private destroyed=false;
   microphoneVolume=100;
   voicesVolume=80;
   musicVolume=35;
   musicLoop=true;
-  musicKind:'ambient'|'file'='ambient';
   musicPlaying=false;
+  musicLoading=false;
   musicError='';
 
   constructor(){
     super();
-    this.fileAudio.preload='metadata';
-    this.fileAudio.onended=()=>{if(this.musicKind==='file'){this.musicPlaying=false;this.changed();}};
-    this.fileAudio.onerror=()=>{if(this.musicKind!=='file')return;this.musicPlaying=false;this.musicError='No se pudo reproducir este archivo. Probá con MP3, WAV u OGG.';this.changed();};
+    this.fileAudio.loop=this.musicLoop;
+    this.fileAudio.onended=()=>{if(this.fileAudio.ended){this.musicPlaying=false;this.changed();}};
+    this.fileAudio.onerror=()=>{
+      if(!this.fileAudio.error||this.musicKind==='ambient')return;
+      this.musicError=this.track==='cozy'
+        ?'No se pudo cargar la música. Volvé a intentar o elegí Ambiente 8 bit.'
+        :'No se pudo reproducir este archivo. Probá con MP3, WAV u OGG.';
+      this.pauseMusic();
+    };
   }
   private changed(){this.dispatchEvent(new Event('change'));}
-  get musicTitle(){return this.musicKind==='ambient'?'Tarde de píxeles':this.fileName;}
-  get hasMusicFile(){return Boolean(this.fileUrl);}
+  get musicKind(){return typeof this.track==='string'?this.track:'file';}
+  get musicTitle(){
+    if(typeof this.track!=='string')return this.track.name;
+    return this.track==='cozy'?'Café junto al tren':'Tarde de píxeles';
+  }
   get participantCount(){return this.voices.size;}
   get microphoneStream(){return this.micDestination?.stream;}
   get microphoneConnected(){return Boolean(this.micSource);}
@@ -120,26 +130,33 @@ export class AudioMixer extends EventTarget {
     }
     this.ambient=buffer;return buffer;
   }
-  useAmbient(){this.stopMusic();this.musicKind='ambient';this.musicError='';this.changed();}
-  loadFile(file:File){
-    if(!file.type.startsWith('audio/')&&!/\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(file.name))throw new Error('Elegí un archivo de audio: MP3, WAV, OGG o M4A.');
+  selectTrack(track:'cozy'|'ambient'|File){
+    if(typeof track!=='string'&&!track.type.startsWith('audio/')&&!/\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(track.name))throw new Error('Elegí un archivo de audio: MP3, WAV, OGG o M4A.');
+    if(track===this.track)return;
     this.stopMusic();
+    this.fileAudio.removeAttribute('src');this.fileAudio.load();
     if(this.fileUrl)URL.revokeObjectURL(this.fileUrl);
-    this.fileUrl=URL.createObjectURL(file);this.fileName=file.name;
-    this.fileAudio.src=this.fileUrl;this.fileAudio.loop=this.musicLoop;
-    this.musicKind='file';this.musicError='';this.changed();
+    this.fileUrl=undefined;this.track=track;
+    this.musicError='';this.changed();
   }
   async playMusic(){
-    if(this.musicPlaying)return;
-    const request=++this.playRequest;this.musicError='';
+    if(this.musicPlaying||this.musicLoading)return;
+    const request=++this.playRequest;this.musicError='';this.musicLoading=true;this.changed();
     try {
       const context=await this.enable();
       if(request!==this.playRequest)return;
-      if(this.musicKind==='file'){
-        if(!this.fileUrl)throw new Error('Elegí primero un archivo de música.');
+      if(this.track!=='ambient'){
+        // Defer the download until playback and keep the same source when resuming.
+        if(!this.fileAudio.src||this.fileAudio.error){
+          if(this.track==='cozy')this.fileAudio.src=cozyUrl;
+          else {
+            this.fileUrl??=URL.createObjectURL(this.track);
+            this.fileAudio.src=this.fileUrl;
+          }
+        }
         if(!this.fileSource){this.fileSource=context.createMediaElementSource(this.fileAudio);this.fileSource.connect(this.musicGain!);}
         await this.fileAudio.play();
-        if(request!==this.playRequest){this.fileAudio.pause();return;}
+        if(request!==this.playRequest)return;
       }else{
         const source=context.createBufferSource();source.buffer=this.ambientBuffer(context);source.loop=this.musicLoop;
         source.connect(this.musicGain!);this.ambientSource=source;this.ambientStarted=context.currentTime;
@@ -151,7 +168,7 @@ export class AudioMixer extends EventTarget {
       if(request!==this.playRequest)return;
       this.musicPlaying=false;this.musicError=error instanceof Error?error.message:'No se pudo iniciar la música.';
     }
-    this.changed();
+    this.musicLoading=false;this.changed();
   }
   pauseMusic(){
     this.playRequest++;
@@ -159,9 +176,9 @@ export class AudioMixer extends EventTarget {
       if(this.context&&this.ambient)this.ambientOffset=(this.ambientOffset+this.context.currentTime-this.ambientStarted)%this.ambient.duration;
       const source=this.ambientSource;this.ambientSource=undefined;source.stop();source.disconnect();
     }
-    this.fileAudio.pause();this.musicPlaying=false;this.changed();
+    this.fileAudio.pause();this.musicPlaying=false;this.musicLoading=false;this.changed();
   }
-  stopMusic(){this.pauseMusic();this.ambientOffset=0;if(this.fileUrl)this.fileAudio.currentTime=0;}
+  stopMusic(){this.pauseMusic();this.ambientOffset=0;if(this.fileAudio.src)this.fileAudio.currentTime=0;}
   destroy(){
     this.destroyed=true;this.stopMusic();this.disconnectMicrophone();
     for(const source of this.voices.values())source.disconnect();this.voices.clear();

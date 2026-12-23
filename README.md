@@ -48,7 +48,7 @@ Abrí `http://127.0.0.1:5173`, elegí un avatar y un nombre y pulsá **Entrar a 
 - **Audio:** encender/apagar micrófono, ganancia de 0 a 200 % y medidor de nivel. El control de otras voces ajusta un mezclador independiente de 0 a 100 %; no hay voces remotas hasta implementar las llamadas compartidas.
 - **Cámara:** permiso independiente del micrófono y vista previa. C/M también alternan estos dispositivos durante el recorrido. Requieren localhost o HTTPS y no transmiten a otras personas en esta etapa.
 - **Pantalla:** acceso al panel del pizarrón, selector nativo de pestaña/ventana/pantalla, audio opcional si la fuente lo permite y vista previa local. Cerrar el panel detiene la captura; cámara y micrófono conservan sus estados.
-- **Música:** ambiente instrumental generado localmente, archivo de audio del equipo, reproducción, pausa, detención, repetición y volumen independiente. La música se escucha sólo en ese navegador.
+- En **Música**, *Café junto al tren* suena en bucle al entrar a la oficina. Desmarcá **Reproducir al entrar** si preferís silencio. Podés pausar la pista, regular el volumen, elegir el ambiente 8 bit o abrir un archivo local. Solo vos escuchás la música.
 
 Los diseños, la selección y la mascota se guardan en `localStorage` hasta que borres los datos del sitio. El nombre del participante y los niveles de audio se guardan en `sessionStorage` durante la sesión de la pestaña. Cámara, micrófono, presentación y reproducción comienzan apagados al cargar la aplicación. Salir al inicio detiene los medios, limpia el dibujo y vuelve al punto de entrada. [Archivos y funcionamiento del menú](docs/menu-configuracion.md).
 

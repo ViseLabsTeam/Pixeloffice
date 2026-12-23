@@ -34,11 +34,12 @@ El avatar no recibe teclas ni arrastres mientras el menú está abierto. Los col
 | Otras voces, 0–100 % | Ganancia común de las señales entregadas a `AudioMixer.connectParticipant`. La interfaz indica que no hay voces conectadas mientras no exista transporte de llamadas. |
 | Cámara | Captura independiente y vista previa local reflejada. Permiso denegado, dispositivo ausente o solicitud cancelada permiten seguir usando la oficina. |
 | Pantalla | Abre el panel del pizarrón. La presentación usa el selector del navegador y termina al cerrar ese panel. Puede capturar audio de la fuente si está disponible; no lo reproduce en los altavoces locales. |
-| Música, 0–100 % | Volumen independiente de las voces. Incluye un ambiente original sintetizado en Web Audio y archivos de audio locales compatibles con el navegador. |
-| Reproducir / Pausar / Detener | Inicia, conserva la posición o vuelve al inicio de la pista. Elegir otra pista detiene la actual; requiere pulsar Reproducir. |
+| Música, 0–100 % | El volumen inicial es 35 % y se ajusta por separado de las voces. Elegí **Café cozy** para escuchar *Café junto al tren*, **Ambiente 8 bit** para escuchar *Tarde de píxeles* o **Elegir archivo…** para abrir música de tu equipo. |
+| Reproducir al entrar | Inicia la pista seleccionada al entrar a solas o con tu equipo. Desmarcá esta opción o bajá el volumen a cero para entrar en silencio. |
+| Reproducir / Pausar / Detener | Inicia, conserva la posición o vuelve al inicio de la pista. Al cambiar de pista durante el recorrido, pulsá **Reproducir** para escuchar la nueva. |
 | Repetir | Reproducción cíclica de la pista seleccionada. |
 
-No se suben archivos de música. La pista seleccionada y el estado de reproducción no se guardan al recargar. Nombre, volúmenes y repetición se guardan con la clave `pixel-office.preferences.v1` en `sessionStorage`; la aplicación funciona también cuando el navegador impide guardar preferencias.
+La música se escucha solo en tu navegador. Los archivos locales se quedan en tu equipo. Al recargar volvés al inicio con *Café junto al tren* seleccionada y en pausa. El nombre, los volúmenes, la repetición y la opción de reproducir al entrar se guardan en `sessionStorage` con la clave `pixel-office.preferences.v1`. La aplicación también funciona cuando el navegador impide guardar preferencias.
 
 ## Archivos para ajustar
 
@@ -50,6 +51,7 @@ No se suben archivos de música. La pista seleccionada y el estado de reproducci
 | `apps/web/src/ui/preferences.ts` | Valores iniciales, límites y almacenamiento por pestaña. |
 | `apps/web/src/media/local-media.ts` | Permisos, captura, cancelación y liberación de pistas. |
 | `apps/web/src/media/audio-mixer.ts` | Ganancias, medidor, música y conexiones para futuras voces recibidas. |
+| `apps/web/public/assets/music/cafe-junto-al-tren.mp3` | Instrumental original generado con Sound y editado para repetirse. Se descarga al iniciar la reproducción. |
 | `apps/web/src/app/main.ts` | Conexión del menú con mundo, controles y desmontaje. |
 
 Para futuras llamadas, publicar `AudioMixer.microphoneStream` permite respetar la ganancia del micrófono. Entregar cada voz recibida a `connectParticipant(id, stream)` permite respetar el volumen de otras voces; retirar su nodo con `disconnectParticipant(id)`. Las pistas remotas pertenecen al transporte, que debe cerrarlas al desconectar. Esta interfaz no sustituye la señalización, permisos de sesión ni transporte de audio/vídeo pendientes.
