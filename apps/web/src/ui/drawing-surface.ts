@@ -4,6 +4,18 @@ export type { DrawingTool } from '@pixel-office/contracts';
 type Brush=Omit<Ink,'points'>&{start:Point;last:Point};
 type Stroke=Brush&{pointer:number;before:ImageData;samples:Point[]};
 const HISTORY_LIMIT=8;
+const PREVIEW_MS=70;
+
+// Use the same bounded path for a live preview and its final, undoable mark.
+function inkOf({tool,color,size,filled,samples,start,last}:Stroke):Ink{
+  const path=samples.length>1?[...samples,last]:[start,last];
+  const count=Math.min(path.length,maxPoints),points:number[]=[];
+  for(let i=0;i<count;i++){
+    const p=path[Math.round(i*(path.length-1)/(count-1))]!;
+    points.push(Math.round(p.x),Math.round(p.y));
+  }
+  return {tool,color,size,filled,points};
+}
 
 /** A fixed logical bitmap: CSS resizing never clears or resamples the document. */
 export class DrawingSurface {
@@ -14,6 +26,9 @@ export class DrawingSurface {
   private stroke:Stroke|undefined;
   private room?:LiveRoom;
   private privateSheet?:ImageData;
+  private committed?:ImageData;
+  private previewTimer=0;
+  private previewFrame=0;
   tool:DrawingTool='pen';
   color='#263645';
   size=6;
@@ -27,10 +42,10 @@ export class DrawingSurface {
     this.context=context;
     const options={signal:this.controller.signal};
     canvas.addEventListener('pointerdown',event=>{
-      if(this.stroke||event.button!==0||!event.isPrimary)return;
+      if(this.stroke||event.button!==0||!event.isPrimary||(this.room&&!this.room.online))return;
       event.preventDefault();canvas.focus({preventScroll:true});
       const point=this.point(event);
-      this.stroke={pointer:event.pointerId,before:this.snapshot(),start:point,last:point,samples:[],tool:this.tool,color:this.color,size:this.size,filled:this.filled};
+      this.stroke={pointer:event.pointerId,before:this.committed??this.snapshot(),start:point,last:point,samples:[],tool:this.tool,color:this.color,size:this.size,filled:this.filled};
       canvas.setPointerCapture(event.pointerId);this.draw(point);
     },options);
     canvas.addEventListener('pointermove',event=>{
@@ -50,22 +65,46 @@ export class DrawingSurface {
   get canUndo(){return this.room?this.room.data.paper.lines.at(-1)?.author===this.room.id:this.undoStack.length>0;}
   get canRedo(){return this.room?this.room.data.paper.redo.at(-1)?.author===this.room.id:this.redoStack.length>0;}
   get canClear(){return this.room?this.room.data.paper.lines.length>0:this.dirty;}
+  get artists(){
+    const room=this.room;
+    return room?.data.members.filter(member=>room.previews.has(member.id)).map(member=>member.name);
+  }
   sync(room?:LiveRoom){
+    cancelAnimationFrame(this.previewFrame);this.previewFrame=0;
     if(room&&!this.room){this.finishStroke();this.privateSheet=this.snapshot();}
     if(!room&&this.room){
       this.finishStroke(false);
       this.context.putImageData(this.privateSheet!,0,0);
-      this.privateSheet=undefined;this.room=undefined;this.changed();return;
+      this.privateSheet=undefined;this.committed=undefined;this.room=undefined;this.changed();return;
     }
     this.room=room;
-    if(!room||this.stroke)return;
+    if(!room)return;
+    if(!room.online)this.finishStroke(false);
     this.context.clearRect(0,0,this.canvas.width,this.canvas.height);
-    for(const line of room.data.paper.lines){
-      const start={x:line.points[0]!,y:line.points[1]!};
-      const brush={...line,start,last:start};
-      for(let i=2;i<line.points.length;i+=2)this.paint(brush,{x:line.points[i]!,y:line.points[i+1]!});
-    }
-    this.changed();
+    for(const line of room.data.paper.lines)this.replay(line);
+    this.committed=this.snapshot();
+    this.changed(this.committed);
+    if(room.previews.size||room.pendingInk.length||this.stroke)this.compose();
+  }
+  private replay(line:Ink){
+    const start={x:line.points[0]!,y:line.points[1]!};
+    const brush={...line,start,last:start};
+    for(let i=2;i<line.points.length;i+=2)this.paint(brush,{x:line.points[i]!,y:line.points[i+1]!});
+  }
+  preview(){
+    if(!this.room||this.previewFrame)return;
+    this.previewFrame=requestAnimationFrame(()=>{
+      this.previewFrame=0;this.compose();
+    });
+  }
+  // Only confirmed ink changes the document, history and map. Repaint the
+  // active local gesture last, including when a remote mark just committed.
+  private compose(){
+    if(!this.room||!this.committed)return;
+    this.context.putImageData(this.committed,0,0);
+    for(const ink of this.room.pendingInk)this.replay(ink);
+    for(const ink of this.room.previews.values())this.replay(ink);
+    if(this.stroke)this.replay(inkOf(this.stroke));
   }
   private edit(action:'undo'|'redo'|'clear'){
     if(!this.room)return false;
@@ -85,11 +124,15 @@ export class DrawingSurface {
   private draw(point:Point){
     const stroke=this.stroke;if(!stroke)return;
     const shape=stroke.tool!=='pen'&&stroke.tool!=='eraser';
-    if(shape)this.context.putImageData(stroke.before,0,0);
-    if(this.room&&!shape){
+    if(this.room){
+      if(!this.previewTimer)this.previewTimer=window.setTimeout(()=>{
+        this.previewTimer=0;
+        if(this.stroke)this.room?.send({type:'preview',ink:inkOf(this.stroke)});
+      },PREVIEW_MS);
+      if(shape){stroke.last=point;this.compose();return;}
       stroke.samples.push(point);
       if(stroke.samples.length>maxPoints*2)stroke.samples=stroke.samples.filter((_,i)=>i%2===0);
-    }
+    }else if(shape)this.context.putImageData(stroke.before,0,0);
     this.paint(stroke,point);
   }
   private paint(stroke:Brush,point:Point){
@@ -120,20 +163,12 @@ export class DrawingSurface {
   finishStroke(commit=true){
     const stroke=this.stroke;if(!stroke)return;
     this.stroke=undefined;
+    clearTimeout(this.previewTimer);this.previewTimer=0;
     if(this.canvas.hasPointerCapture(stroke.pointer))this.canvas.releasePointerCapture(stroke.pointer);
     if(this.room){
-      if(commit){
-        const {tool,color,size,filled,samples,start,last}=stroke;
-        const path=samples.length>1?[...samples,last]:[start,last];
-        const count=Math.min(path.length,maxPoints);
-        const points:number[]=[];
-        for(let i=0;i<count;i++){
-          const p=path[Math.round(i*(path.length-1)/(count-1))]!;
-          points.push(Math.round(p.x),Math.round(p.y));
-        }
-        this.room.send({type:'ink',ink:{tool,color,size,filled,points}});
-      }
-      this.sync(this.room);return;
+      if(commit)this.room.send({type:'ink',ink:inkOf(stroke)});
+      else this.room.send({type:'preview',ink:null});
+      this.compose();return;
     }
     if(!commit){this.context.putImageData(stroke.before,0,0);return;}
     const after=this.snapshot();
@@ -163,8 +198,11 @@ export class DrawingSurface {
     const output=document.createElement('canvas');output.width=this.canvas.width;output.height=this.canvas.height;
     const ctx=output.getContext('2d');
     if(!ctx)return Promise.reject(new Error('No se pudo preparar el archivo.'));
-    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,output.width,output.height);ctx.drawImage(this.canvas,0,0);
+    if(this.committed)ctx.putImageData(this.committed,0,0);
+    else ctx.drawImage(this.canvas,0,0);
+    ctx.globalCompositeOperation='destination-over';
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,output.width,output.height);
     return new Promise((resolve,reject)=>output.toBlob(blob=>blob?resolve(blob):reject(new Error('No se pudo generar el PNG.')),'image/png'));
   }
-  destroy(){this.controller.abort();this.finishStroke(false);this.undoStack.length=0;this.redoStack.length=0;}
+  destroy(){this.controller.abort();cancelAnimationFrame(this.previewFrame);this.finishStroke(false);this.undoStack.length=0;this.redoStack.length=0;}
 }

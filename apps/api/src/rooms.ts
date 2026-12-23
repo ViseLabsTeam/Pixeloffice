@@ -5,7 +5,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   MAX_SESSION_PARTICIPANTS, canOccupy, contains, facing, initialDoors, invitePattern,
-  applyDrawing, blankPaper, validInk, maxLines, type DrawingChange,
+  applyDrawing, blankPaper, validInk, maxLines, type DrawingChange, type Ink,
   maxChat, maxFiles, TaskBoard, move, resourceLink, roomPath, sceneColliders,
   type ClientEvent, type Member, type Pose, type Profile, type RoomData, type ServerEvent
 } from '@pixel-office/contracts';
@@ -28,6 +28,7 @@ function profile(input:Profile){
 }
 type Guest={
   actor:Member; token:string; ws?:WebSocket; until:number;
+  preview?:Ink;
   credit:number; last:number; dirty:boolean; lastStep:number; requestId:number;
 };
 type Room=Omit<RoomData,'members'|'tasks'|'stories'>&{
@@ -47,7 +48,17 @@ function publishStories(room:Room,creator?:string){
   for(const {actor,ws} of room.members.values())if(ws)
     send(ws,{type:'stories',stories:room.board.storiesFor(actor.id),created:actor.id===creator});
 }
+function cancelPreview(room:Room,guest:Guest){
+  if(!guest.preview)return;
+  guest.preview=undefined;
+  broadcast(room,{type:'preview',author:guest.actor.id,ink:null},guest.ws);
+}
+function rejectInk(room:Room,guest:Guest,message:string){
+  cancelPreview(room,guest);
+  send(guest.ws!,{type:'error',message,rejectedInk:true});
+}
 function drop(room:Room,guest:Guest){
+  cancelPreview(room,guest);
   const id=guest.actor.id;
   room.members.delete(id);
   room.board.leave(id);
@@ -103,9 +114,20 @@ function command(room:Room,guest:Guest,event:ClientEvent){
       broadcast(room,{type:'roster',members:roster(room)});
       return;
     }
+    case 'preview':{
+      if(!keys(event,'type','ink'))break;
+      if(event.ink===null)return cancelPreview(room,guest);
+      if(!validInk(event.ink))break;
+      if(room.paper.lines.length>=maxLines)return;
+      guest.preview=event.ink;
+      broadcast(room,{type:'preview',author:a.id,ink:event.ink},guest.ws);
+      return;
+    }
     case 'ink':{
-      if(!keys(event,'type','ink')||!validInk(event.ink))break;
-      if(room.paper.lines.length>=maxLines)return error('Lienzo lleno. Descargá el PNG antes de limpiar.');
+      if(!keys(event,'type','ink')||!validInk(event.ink))return rejectInk(room,guest,'El trazo no es válido.');
+      if(room.paper.lines.length>=maxLines)return rejectInk(room,guest,'Lienzo lleno. Descargá el PNG antes de limpiar.');
+      // The append replaces this author's preview atomically on every client.
+      guest.preview=undefined;
       const change:DrawingChange={action:'append',line:{...event.ink,id:++room.next,author:a.id}};
       applyDrawing(room.paper,change);
       broadcast(room,{type:'drawing',change});return;
@@ -171,7 +193,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
   server.on('upgrade',upgrade);
   sockets.on('connection',ws=>{
     let room:Room|undefined,guest:Guest|undefined;
-    let windowStart=Date.now(),packets=0,writes=0;
+    let windowStart=Date.now(),packets=0,writes=0,previews=0;
     const timeout=setTimeout(()=>ws.terminate(),8000);
     const reject=(message:string)=>{send(ws,{type:'closed',message});ws.close(1008);};
     ws.on('error',()=>ws.terminate());
@@ -179,13 +201,14 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
     ws.on('close',()=>{
       clearTimeout(timeout);awaiting.delete(ws);
       if(!room||guest?.ws!==ws)return;
+      cancelPreview(room,guest);
       guest.ws=undefined;guest.until=Date.now()+graceMs;
       guest.actor.online=false;guest.actor.moving=false;guest.actor.desk='';
       broadcast(room,{type:'roster',members:roster(room)});
     });
     ws.on('message',(bytes,binary)=>{
       if(ws.readyState!==WebSocket.OPEN)return;
-      if(Date.now()-windowStart>=1000){windowStart=Date.now();packets=0;writes=0;}
+      if(Date.now()-windowStart>=1000){windowStart=Date.now();packets=0;writes=0;previews=0;}
       if(binary||++packets>90)return reject('Se excedió el límite de mensajes.');
       let event:ClientEvent;
       try{event=JSON.parse(bytes.toString());}catch{return reject('Mensaje ilegible.');}
@@ -197,13 +220,21 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
           ws.close();return;
         }
         if(event.type==='step'){command(room,guest,event);return;}
+        // Previews replace each other. They never consume a durable action ID or write quota.
+        if(event.type==='preview'){
+          if(event.ink===null||++previews<=20)command(room,guest,event);
+          return;
+        }
         const {requestId,...action}=event as ClientEvent&{requestId:number};
         if(!Number.isSafeInteger(requestId)||requestId<1)return reject('Falta el identificador de acción.');
         if(requestId<=guest.requestId)return;
         if(requestId!==guest.requestId+1)return reject('Se perdió el orden de acciones.');
         guest.requestId=requestId;
-        if(++writes>10&&!(action.type==='desk'&&action.id===''&&guest.actor.desk))
-          return send(ws,{type:'error',message:'Esperá un segundo antes de volver a enviar.'});
+        if(++writes>10&&!(action.type==='desk'&&action.id===''&&guest.actor.desk)){
+          const message='Esperá un segundo antes de volver a enviar.';
+          if(action.type==='ink')return rejectInk(room,guest,message);
+          return send(ws,{type:'error',message});
+        }
         command(room,guest,action);
         return;
       }
@@ -237,6 +268,8 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       const members=roster(room);
       send(ws,{type:'joined',id:guest.actor.id,token:guest.token,invite:room.invite,requestId:guest.requestId,
         data:{members,messages:room.messages,tasks:room.board.tasks,stories:room.board.storiesFor(guest.actor.id),files:room.files,paper:room.paper}});
+      for(const other of room.members.values())if(other.preview)
+        send(ws,{type:'preview',author:other.actor.id,ink:other.preview});
       broadcast(room,{type:'roster',members},ws);
     });
   });

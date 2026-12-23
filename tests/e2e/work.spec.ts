@@ -8,6 +8,51 @@ async function join(page:Page,url:string,name:string){
   await expect(page.locator('#work-state')).toHaveText('En línea');
 }
 
+test('ambos ven los trazos simultáneos antes de soltar y conservan el mismo dibujo',async({page,browser},info)=>{
+  const guest=await browser.newPage();
+  try{
+    await join(page,'/','Luna');
+    await page.click('#copy-invite');
+    await join(guest,await page.locator('#invite-url').inputValue(),'Paz');
+    const start=async(actor:Page,y:number,color:string,tool:string)=>{
+      await actor.click('#room-board');
+      await actor.click(`[data-drawing-tool="${tool}"]`);
+      await actor.getByRole('button',{name:color,exact:true}).click();
+      const bounds=(await actor.locator('#board-canvas').boundingBox())!;
+      await actor.mouse.move(bounds.x+bounds.width*.15,bounds.y+bounds.height*y);
+      await actor.mouse.down();
+      await actor.mouse.move(bounds.x+bounds.width*.85,bounds.y+bounds.height*y,{steps:4});
+    };
+    const colors=(actor:Page)=>actor.locator('#board-canvas').evaluate(node=>{
+      const ctx=(node as HTMLCanvasElement).getContext('2d')!;
+      return [135,405].map(y=>{
+        const pixels=ctx.getImageData(480,y-6,1,13).data;
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]!>200)return pixels[i]!>pixels[i+2]!?'rojo':'azul';
+        return 'vacío';
+      });
+    });
+    await start(page,.25,'Rojo','pen');
+    await start(guest,.75,'Azul','line');
+    for(const actor of [page,guest]){
+      await expect.poll(()=>colors(actor)).toEqual(['rojo','azul']);
+      await expect(actor.locator('#board-undo')).toBeDisabled();
+      await expect(actor.locator('#world')).toHaveAttribute('data-board','clean');
+    }
+    await expect(page.locator('#board-artists')).toHaveText('Paz dibuja');
+    await expect(guest.locator('#board-artists')).toHaveText('Luna dibuja');
+    await page.screenshot({path:`test-results/concurrent-board-${info.project.name}.png`,scale:'css'});
+    await page.mouse.up();
+    await expect(guest.locator('#board-artists')).toHaveText('Pizarrón compartido');
+    await expect.poll(()=>colors(guest)).toEqual(['rojo','azul']);
+    await guest.mouse.up();
+    await expect(guest.locator('#board-undo')).toBeEnabled();
+    await expect(page.locator('#board-undo')).toBeDisabled();
+    for(const actor of [page,guest])await expect.poll(()=>colors(actor)).toEqual(['rojo','azul']);
+    await guest.click('#board-undo');
+    for(const actor of [page,guest])await expect.poll(()=>colors(actor)).toEqual(['rojo','vacío']);
+  }finally{await guest.close();}
+});
+
 test('dos participantes comparten presencia, chat, tablero, documentos y pizarrón',async({page,browser})=>{
   const guest=await browser.newPage();
   try{

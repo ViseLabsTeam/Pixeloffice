@@ -2,7 +2,13 @@
 
 El editor funciona en modo individual o compartido. La captura y la presentación de pantalla siguen siendo locales.
 
-Desde **Equipo → Sala** podés abrir el pizarrón compartido. El servidor conserva hasta 160 trazos de hasta 120 puntos cada uno y distribuye los cambios en orden al soltar el puntero. Las personas que llegan reciben el dibujo actual. En la sala solo se puede deshacer el último trazo si es propio y rehacerlo mientras nadie dibuje encima. Limpiar pide confirmación, afecta a todos y vacía el historial. El dibujo individual queda separado y vuelve al abandonar la sala.
+## Dibujar en equipo
+
+1. Creá una sala y compartí su enlace. Cada persona debe entrar a esa misma sala y abrir el pizarrón de la oficina o elegir **Equipo → Sala → Abrir pizarrón compartido**.
+2. Hasta diez personas pueden dibujar, trazar figuras y borrar al mismo tiempo. Cada una elige su herramienta y su color. El panel indica quién más está dibujando y muestra los trazos en curso, incluso si llegás después de que empezaron.
+3. Al soltar el puntero, el servidor confirma el trazo completo en el mismo orden para todos. Las vistas previas canceladas o interrumpidas por una desconexión desaparecen. El PNG y el estado del mueble reflejan los trazos confirmados.
+
+El servidor conserva hasta 160 trazos de hasta 120 puntos cada uno. En la sala solo se puede deshacer el último trazo si es propio y rehacerlo mientras nadie dibuje encima. Limpiar pide confirmación, afecta a todos y vacía el historial. El dibujo individual queda separado y vuelve al abandonar la sala.
 
 ## Dibujar
 

@@ -119,8 +119,10 @@ const live:LiveRoom=new LiveRoom({
   profile:()=>({name:world.displayName,look}),
   redraw:wake,
   update:event=>{
+    if(event==='preview'){board.preview();return;}
     if(event==='drawing'||event==='joined')board.sync(live);
     if(event==='drawing')return;
+    if(event==='state'&&live.state==='retrying')board.sync(live);
     if(event==='state'&&(live.state==='failed'||live.state==='solo'))board.sync();
     renderer.sharing=live.online;
     renderer.peers=live.online?live.data.members.filter(m=>m.online&&m.id!==live.id):[];

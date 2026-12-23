@@ -26,7 +26,7 @@ async function connect(invite='',token='',extra={}){
   socket.on('message',data=>events.push(JSON.parse(data.toString())));
   let requestId=0;
   const send=(value:{type:string;[key:string]:unknown})=>{
-    const packet=['enter','step','leave'].includes(value.type)?value:{requestId:++requestId,...value};
+    const packet=['enter','step','leave','preview'].includes(value.type)?value:{requestId:++requestId,...value};
     socket.send(JSON.stringify(packet));
   };
   const take=async<T extends ServerEvent['type']>(type:T):Promise<Of<T>>=>{
@@ -44,6 +44,83 @@ async function connect(invite='',token='',extra={}){
 }
 
 describe('salas temporales en el servidor de la API',()=>{
+  it('distribuye vistas previas simultáneas en la sala y confirma cada trazo una sola vez',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const two=await connect(a.invite),b=await two.take('joined');
+    const outside=await connect();await outside.take('joined');
+    const red={tool:'pen',size:6,color:'#aa0000',filled:false,points:[0,0,45,45]};
+    const blue={...red,tool:'line',color:'#0000aa',points:[0,45,45,0]};
+    one.send({type:'preview',ink:red});
+    two.send({type:'preview',ink:blue});
+    expect(await one.take('preview')).toMatchObject({author:b.id,ink:blue});
+    expect(await two.take('preview')).toMatchObject({author:a.id,ink:red});
+    const late=await connect(a.invite);
+    expect((await late.take('joined')).data.paper).toEqual({lines:[],redo:[]});
+    expect((await late.take('preview')).author).toBe(a.id);
+    expect((await late.take('preview')).author).toBe(b.id);
+    two.send({type:'ink',ink:blue});
+    one.send({type:'ink',ink:red});
+    const versions=await Promise.all([one,two,late].map(async client=>[
+      (await client.take('drawing')).change,(await client.take('drawing')).change
+    ]));
+    expect(versions[0]).toEqual(versions[1]);
+    expect(versions[1]).toEqual(versions[2]);
+    const reader=await connect(a.invite);
+    const {lines}=(await reader.take('joined')).data.paper;
+    expect(lines).toHaveLength(2);
+    expect(lines).toEqual(expect.arrayContaining([expect.objectContaining({...red,author:a.id}),expect.objectContaining({...blue,author:b.id})]));
+    expect(outside.events).toHaveLength(0);
+    expect(reader.events).toHaveLength(0);
+  });
+  it('mantiene los diez trazos en la misma sala y entrega idéntico orden a todas las personas',async()=>{
+    const host=await connect(),owner=await host.take('joined');
+    const peers=await Promise.all(Array.from({length:9},()=>connect(owner.invite)));
+    await Promise.all(peers.map(peer=>peer.take('joined')));
+    const people=[host,...peers];
+    const ink=(i:number)=>({tool:'line',size:4,color:'#7333bb',filled:false,points:[0,i*20,900,i*20]});
+    people.forEach((peer,i)=>peer.send({type:'preview',ink:ink(i)}));
+    await Promise.all(people.map(async peer=>{
+      const drafts=await Promise.all(peers.map(()=>peer.take('preview')));
+      expect(new Set(drafts.map(d=>d.author)).size).toBe(9);
+    }));
+    people.forEach((peer,i)=>peer.send({type:'ink',ink:ink(i)}));
+    const edits=await Promise.all(people.map(async peer=>{
+      const changes=[];
+      for(let i=0;i<people.length;i++)changes.push(await peer.take('drawing'));
+      return changes;
+    }));
+    for(const version of edits)expect(version).toEqual(edits[0]);
+    const confirmed=edits[0]!.map(e=>e.change.action==='append'&&e.change.line.author);
+    expect(new Set(confirmed).size).toBe(10);
+  });
+  it('valida y limita las vistas previas sin consumir escrituras y las retira al cancelar o desconectar',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const two=await connect(a.invite);await two.take('joined');
+    const ink={tool:'eraser',size:12,color:'#263645',filled:false,points:[10,10,60,80]};
+    one.send({type:'preview',ink,author:'otro'});
+    one.send({type:'preview',ink:{...ink,points:[0,0,1000,1000]}});
+    await one.take('error');await one.take('error');
+    expect(two.events).toHaveLength(0);
+    for(let i=0;i<30;i++)one.send({type:'preview',ink});
+    one.send({type:'preview',ink:null});
+    one.send({type:'ink',ink});
+    await two.take('drawing');
+    const previews=two.events.filter(event=>event.type==='preview');
+    expect(previews.length).toBeGreaterThan(1);
+    expect(previews.length).toBeLessThanOrEqual(21);
+    expect(previews.at(-1)).toEqual({type:'preview',author:a.id,ink:null});
+    two.send({type:'preview',ink});
+    expect((await one.take('preview')).ink).toEqual(ink);
+    two.send({type:'ink',ink:{...ink,points:[]}});
+    expect((await two.take('error')).rejectedInk).toBe(true);
+    expect((await one.take('preview')).ink).toBeNull();
+    two.send({type:'preview',ink});
+    expect((await one.take('preview')).ink).toEqual(ink);
+    two.socket.close();
+    expect((await one.take('preview')).ink).toBeNull();
+    const reader=await connect(a.invite);
+    expect((await reader.take('joined')).data.paper.lines).toHaveLength(1);
+  });
   it('resuelve ingresos concurrentes, cuenta reservas y valida una única presencia por credencial',async()=>{
     const first=await connect(),joined=await first.take('joined');
     const guests=await Promise.all(Array.from({length:10},()=>connect(joined.invite)));
