@@ -193,12 +193,24 @@
             <div class="setting-card"><h3>Un pizarrón para tus ideas</h3><p class="menu-note">Dentro de la oficina, acercate al pizarrón y pulsá E o tocá el escenario para abrir el lienzo.</p></div>
           </section>
           <section id="panel-music" role="tabpanel" aria-labelledby="tab-music" hidden>
-            <div class="music-card"><div id="music-bars" class="music-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><p class="menu-eyebrow">SUENA EN TU OFICINA</p><h3 id="music-title">Tarde de píxeles</h3><p id="music-state" class="menu-note">Ambiente 8 bit · En pausa</p></div></div>
+            <div class="music-card">
+              <div id="music-bars" class="music-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <div><p class="menu-eyebrow">SUENA EN TU OFICINA</p><h3 id="music-title"></h3><p id="music-state" class="menu-note" role="status"></p></div>
+            </div>
             <div class="music-actions"><button id="music-play" class="pixel-button primary-button" type="button">Reproducir</button><button id="music-stop" class="pixel-button" type="button">Detener</button></div>
             <div class="range-heading"><label for="music-volume">Volumen de la música</label><output id="music-volume-value" for="music-volume">35 %</output></div><input id="music-volume" type="range" min="0" max="100" value="35" />
-            <label class="check-row"><input id="music-loop" type="checkbox" checked /> Repetir música</label>
-            <div class="track-actions"><button id="music-ambient" class="pixel-button quiet-button" type="button">Ambiente 8 bit</button><button id="music-file-button" class="pixel-button quiet-button" type="button">Elegir archivo…</button><input id="music-file" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden /></div>
-            <p class="menu-note">Tu archivo se reproduce en este equipo.</p><p id="music-error" class="form-message" role="alert"></p>
+            <div class="music-options">
+              <label class="check-row"><input id="music-loop" type="checkbox" checked /> Repetir música</label>
+              <label class="check-row"><input id="music-on-entry" type="checkbox" checked /> Reproducir al entrar</label>
+            </div>
+            <div class="track-actions" role="group" aria-label="Elegir música">
+              <button id="music-cozy" class="pixel-button quiet-button" type="button">Café cozy</button>
+              <button id="music-ambient" class="pixel-button quiet-button" type="button">Ambiente 8 bit</button>
+              <button id="music-file-button" class="pixel-button quiet-button" type="button">Elegir archivo…</button>
+              <input id="music-file" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden />
+            </div>
+            <p class="menu-note">Solo vos escuchás la música. Tus archivos se quedan en este equipo.</p>
+            <p id="music-error" class="form-message" role="alert"></p>
           </section>
         </div>
         <p id="media-status" class="media-status" role="status" aria-live="polite">Cámara y micrófono apagados.</p>

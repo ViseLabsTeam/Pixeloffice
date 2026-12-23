@@ -37,6 +37,7 @@ export class OfficeMenu {
       if(!name)return;
       this.saveName(name);this.entered=true;
       element('open-settings').hidden=false;this.close();
+      if(this.preferences.musicOnEntry&&audio.musicVolume>0)void audio.playMusic();
       this.callbacks.enter(event.submitter?.id==='create-room'||(!event.submitter&&location.hash.startsWith('#sala=')));
     },options);
     element('profile-form').addEventListener('submit',event=>{
@@ -87,13 +88,18 @@ export class OfficeMenu {
     }
     const loop=element<HTMLInputElement>('music-loop');loop.checked=this.preferences.musicLoop;audio.setMusicLoop(loop.checked);
     loop.addEventListener('change',()=>{audio.setMusicLoop(loop.checked);this.preferences.musicLoop=loop.checked;savePreferences(this.preferences);},options);
-    click('music-play',()=>{if(audio.musicPlaying)audio.pauseMusic();else void audio.playMusic();});
-    click('music-stop',()=>audio.stopMusic());click('music-ambient',()=>audio.useAmbient());
+    const onEntry=element<HTMLInputElement>('music-on-entry');
+    onEntry.checked=this.preferences.musicOnEntry;
+    onEntry.addEventListener('change',()=>{this.preferences.musicOnEntry=onEntry.checked;savePreferences(this.preferences);},options);
+    click('music-play',()=>{if(audio.musicPlaying||audio.musicLoading)audio.pauseMusic();else void audio.playMusic();});
+    click('music-stop',()=>audio.stopMusic());
+    click('music-cozy',()=>audio.selectTrack('cozy'));
+    click('music-ambient',()=>audio.selectTrack('ambient'));
     const file=element<HTMLInputElement>('music-file');
     click('music-file-button',()=>file.click());
     file.addEventListener('change',()=>{
       const selected=file.files?.[0];if(!selected)return;
-      try{audio.loadFile(selected);}catch(error){element('music-error').textContent=error instanceof Error?error.message:'No se pudo abrir el archivo.';}
+      try{audio.selectTrack(selected);}catch(error){element('music-error').textContent=error instanceof Error?error.message:'No se pudo abrir el archivo.';}
       file.value='';
     },options);
     audio.addEventListener('change',()=>this.renderAudio(),options);
@@ -156,10 +162,14 @@ export class OfficeMenu {
     this.dialog.close();this.callbacks.blocked(false);this.updateMeter();element('world').focus({preventScroll:true});
   }
   private renderAudio(){
+    const {musicKind,musicPlaying,musicLoading}=this.audio;
+    const style={cozy:'Café cozy',ambient:'Ambiente 8 bit',file:'Archivo local'}[musicKind];
+    const state=musicLoading?'Cargando…':musicPlaying?'Reproduciendo':'En pausa';
     element('music-title').textContent=this.audio.musicTitle;
-    element('music-state').textContent=`${this.audio.musicKind==='ambient'?'Ambiente 8 bit':'Archivo local'} · ${this.audio.musicPlaying?'Reproduciendo':'En pausa'}`;
-    element('music-play').textContent=this.audio.musicPlaying?'Pausar':'Reproducir';
-    element('music-play').setAttribute('aria-pressed',String(this.audio.musicPlaying));
+    element('music-state').textContent=`${style} · ${state}`;
+    element('music-play').textContent=musicPlaying||musicLoading?'Pausar':'Reproducir';
+    element('music-cozy').setAttribute('aria-pressed',String(musicKind==='cozy'));
+    element('music-ambient').setAttribute('aria-pressed',String(musicKind==='ambient'));
     element('music-bars').dataset.playing=String(this.audio.musicPlaying);
     element('music-error').textContent=this.audio.musicError;
     element('voices-status').textContent=this.audio.participantCount?`${this.audio.participantCount} voces conectadas.`:'Aún no hay otras voces conectadas.';
