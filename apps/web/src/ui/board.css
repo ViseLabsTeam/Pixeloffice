@@ -15,6 +15,7 @@
 .board-heading-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .board-heading-actions .pixel-button { width: 100%; text-align: left; }
 #board-description { margin-top: 8px !important; }
+#board-artists { color: var(--mint); font-size: 11px; line-height: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board-tabs { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; border-bottom: 2px solid #48616a; padding-bottom: 12px; }
 .board-tabs button { min-height: 42px; width: 100%; padding: 8px 12px; text-align: left; border: 0; background: var(--panel); color: var(--muted); font: inherit; }
 .board-tabs button[aria-selected="true"] { color: var(--cream); background: var(--panel-light); box-shadow: inset 3px 0 var(--accent); }

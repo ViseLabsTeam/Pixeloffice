@@ -80,16 +80,31 @@ export class BoardPanel {
   }
   get isOpen(){return this.dialog.open;}
   get dirty(){return this.drawing.dirty;}
+  private showArtists(){
+    const names=this.drawing.artists,label=element('board-artists');
+    label.hidden=!names;
+    if(!names)return;
+    const text=!names.length?'Pizarrón compartido':names.length===1?`${names[0]} dibuja`:`${names.length} personas dibujan`;
+    if(label.textContent!==text)label.textContent=text;
+    const title=names.join(', ');
+    if(label.title!==title)label.title=title;
+  }
+  preview(){
+    if(!this.isOpen)return;
+    this.showArtists();
+    this.drawing.preview();
+  }
   sync(room?:LiveRoom){
     this.drawing.sync(room);
-    element('board-description').textContent=room?
-      'Compartido con la sala. Podés deshacer el último trazo si es tuyo. La pantalla sigue siendo local.':
-      'Tu dibujo es individual y se conserva al cerrar este panel.';
+    this.showArtists();
+    element('board-description').textContent=!room?'Tu dibujo es individual y se conserva al cerrar este panel.':
+      room.online?'Dibujen juntos en tiempo real. Podés deshacer el último trazo si es tuyo. La pantalla sigue siendo local.':
+      'Reconectando con la sala. Esperá para seguir dibujando.';
   }
   open(tab:Tab='draw'){
     if(this.destroyed)return;
     if(!this.isOpen){this.previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;this.callbacks.blocked(true);this.dialog.showModal();}
-    this.selectTab(tab);this.dialog.scrollTop=0;element(`board-tab-${tab}`).focus();
+    this.selectTab(tab);this.preview();this.dialog.scrollTop=0;element(`board-tab-${tab}`).focus();
   }
   private selectTab(tab:Tab){
     this.drawing.finishStroke();this.tab=tab;

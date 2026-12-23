@@ -1,6 +1,6 @@
 import {
   applyDrawing, blankPaper, invitePattern, maxChat, move, roomPath, TaskBoard, type BoardCommand, type ClientEvent, type Point, type Profile,
-  type RoomData, type ServerEvent, type Step
+  type Ink, type RoomData, type ServerEvent, type Step
 } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import type { LocalWorld } from './world';
@@ -17,6 +17,9 @@ type Hooks={
 };
 export class LiveRoom {
   data=empty();
+  readonly previews=new Map<string,Ink>();
+  // The server confirms or rejects each local mark in WebSocket order.
+  readonly pendingInk:Ink[]=[];
   private soloBoard=new TaskBoard();
   get tasks(){return this.state==='solo'?this.soloBoard.tasks:this.data.tasks;}
   get stories(){return this.state==='solo'?this.soloBoard.storiesFor('solo'):this.data.stories;}
@@ -85,14 +88,16 @@ export class LiveRoom {
       if(!this.token)return this.fail('No se pudo conectar a la sala. Podés reintentar o seguir en solitario.');
       this.deadline||=Date.now()+30_000;
       if(Date.now()>this.deadline)return this.fail('Se perdió la conexión con la sala.');
+      this.previews.clear();this.pendingInk.length=0;
       this.state='retrying';this.hooks.update('state');
       this.retry=window.setTimeout(()=>this.connect(),1200);
     };
   }
   send(event:ClientEvent){
     if(!this.online||this.socket?.readyState!==WebSocket.OPEN)return false;
-    const packet=event.type==='step'||event.type==='leave'?event:{...event,requestId:++this.requestId};
+    const packet=event.type==='step'||event.type==='leave'||event.type==='preview'?event:{...event,requestId:++this.requestId};
     this.socket.send(JSON.stringify(packet));
+    if(event.type==='ink')this.pendingInk.push(event.ink);
     return true;
   }
   setProfile(){
@@ -116,7 +121,9 @@ export class LiveRoom {
   private receive(event:ServerEvent){
     switch(event.type){
       case 'closed':this.fail(event.message);return;
-      case 'error':this.hooks.notice(event.message);return;
+      case 'error':
+        if(event.rejectedInk){this.pendingInk.shift();this.hooks.update('preview');}
+        this.hooks.notice(event.message);return;
       case 'joined':{
         clearTimeout(this.watchdog);this.deadline=0;
         this.state='online';this.data=event.data;this.invite=event.invite;
@@ -144,7 +151,17 @@ export class LiveRoom {
         }
         this.hooks.redraw();return;
       }
-      case 'drawing':applyDrawing(this.data.paper,event.change);break;
+      case 'preview':
+        if(event.ink)this.previews.set(event.author,event.ink);
+        else this.previews.delete(event.author);
+        this.hooks.update('preview');return;
+      case 'drawing':
+        if(event.change.action==='append'){
+          const author=event.change.line.author;
+          if(author===this.id)this.pendingInk.shift();
+          else this.previews.delete(author);
+        }
+        applyDrawing(this.data.paper,event.change);break;
       case 'roster':this.data.members=event.members;break;
       case 'message':
         this.data.messages.push(event.message);
@@ -164,6 +181,7 @@ export class LiveRoom {
     this.socket?.close();this.socket=undefined;
     this.deadline=0;this.pending=[];this.wasMoving=false;
     this.token='';this.id='';this.data=empty();
+    this.previews.clear();this.pendingInk.length=0;
   }
   private fail(message:string){
     this.disconnect();this.remember();this.state='failed';this.reason=message;

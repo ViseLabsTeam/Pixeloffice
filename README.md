@@ -56,7 +56,9 @@ Los diseños, la selección y la mascota se guardan en `localStorage` hasta que 
 
 Hacé clic o tocá el pizarrón cuando lo veas en la oficina. También podés acercarte y pulsar **E** o el botón **Abrir el pizarrón**. Incluye lápiz, goma, línea, rectángulo, elipse, relleno de figuras, paleta, color personalizado y grosor. **Deshacer / Rehacer** conservan las últimas ocho operaciones; **Limpiar** también puede deshacerse. **Guardar PNG** descarga el dibujo con fondo blanco.
 
-Al entrar en una sala se muestra el pizarrón compartido sin publicar el dibujo individual. Cada trazo se envía al soltar el puntero. Si el último trazo es tuyo, podés deshacerlo. **Limpiar** pide confirmación y borra el lienzo para toda la sala. Al salir de la sala vuelve tu dibujo individual. Salir al inicio o recargar descarta el dibujo individual. [Funcionamiento y archivos](docs/pizarron-presentacion.md).
+Para dibujar juntos, entrá con tu equipo a la **misma sala** mediante el enlace de invitación. Abran el pizarrón de la oficina o usen **Equipo → Sala → Abrir pizarrón compartido**. Hasta diez personas pueden dibujar a la vez y ver los trazos de las demás mientras se hacen. Al soltar el puntero se confirma el trazo completo. Podés deshacerlo si es el último del pizarrón. **Limpiar** pide confirmación y afecta a toda la sala.
+
+El dibujo individual se mantiene privado y vuelve al salir de la sala. Salir al inicio o recargar descarta el dibujo individual. [Funcionamiento y archivos](docs/pizarron-presentacion.md).
 
 En desarrollo Vite inicia las salas junto con la web. Para probar la API por separado, `npm run dev:api` expone `http://127.0.0.1:3001/healthz`, `/maps/demo-v6/manifest` y el WebSocket `/office/live`. Cada proceso mantiene sus propias salas.
 

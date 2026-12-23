@@ -20,6 +20,7 @@ export type ClientEvent =
   | { type:'profile'; profile:Profile }
   | { type:'desk'; id:string }
   | Step | { type:'reset' | 'leave' }
+  | { type:'preview'; ink:Ink|null }
   | { type:'ink'; ink:Ink }
   | { type:'edit'; action:'undo'|'redo'|'clear'; last:number }
   | { type:'chat'; text:string }
@@ -30,12 +31,14 @@ export type ServerEvent =
   | { type:'joined'; id:string; invite:string; token:string; requestId:number; data:RoomData }
   | { type:'roster'; members:Member[] }
   | { type:'motion'; poses:Pose[] }
+  | { type:'preview'; author:string; ink:Ink|null }
   | { type:'drawing'; change:DrawingChange }
   | { type:'message'; message:Message }
   | { type:'tasks'; tasks:Task[] }
   | { type:'stories'; stories:Proposal[]; created:boolean }
   | { type:'files'; files:Resource[] }
-  | { type:'error'|'closed'; message:string };
+  | { type:'error'; message:string; rejectedInk?:boolean }
+  | { type:'closed'; message:string };
 
 // URLs are reconstructed from a small set of document paths, never reflected verbatim.
 export function resourceLink(raw:string) {
