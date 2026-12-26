@@ -8,6 +8,10 @@ function element<T extends HTMLElement>(id:string):T{
 }
 type Tab='draw'|'screen';
 interface BoardCallbacks{blocked:(blocked:boolean)=>void;changed:(dirty:boolean)=>void;}
+export type SharedScreen={
+  reserved:boolean; waiting:boolean; presenter:string; live:boolean; watching:boolean; remote?:MediaStream;
+  error:string; available:boolean; action:()=>void; cancel:()=>void;
+};
 
 export class BoardPanel {
   private readonly controller=new AbortController();
@@ -16,6 +20,11 @@ export class BoardPanel {
   private readonly drawing:DrawingSurface;
   private readonly canvasResize:ResizeObserver;
   private tab:Tab='draw';
+  private shared?:SharedScreen;
+  sharing(shared?:SharedScreen){
+    this.shared=shared;
+    this.renderScreen();
+  }
   private previousFocus:HTMLElement|undefined;
   private destroyed=false;
   private readonly downloads=new Map<string,number>();
@@ -34,7 +43,15 @@ export class BoardPanel {
     });
     this.canvasResize.observe(element('board-stage'));
     click('board-close',()=>this.close());
-    this.dialog.addEventListener('cancel',event=>{event.preventDefault();this.close();},options);
+    this.dialog.addEventListener('cancel',event=>{
+      event.preventDefault();
+      if(this.dialog.classList.contains('expanded'))this.expand(false);
+      else this.close();
+    },options);
+    const sizeButton=document.createElement('button');
+    sizeButton.type='button';sizeButton.id='screen-size';sizeButton.className='pixel-button';
+    this.video.after(sizeButton);this.expand(false);
+    click('screen-size',()=>this.expand(!this.dialog.classList.contains('expanded')));
     for(const tab of ['draw','screen'] as const){
       const button=element(`board-tab-${tab}`);
       button.addEventListener('click',()=>this.selectTab(tab),options);
@@ -61,9 +78,13 @@ export class BoardPanel {
     click('board-download',()=>{void this.download();});
     click('screen-toggle',()=>{
       if(screen.active||screen.pending)screen.stop();
+      else if(this.shared&&!this.shared.reserved)this.shared.action();
       else void screen.start(element<HTMLInputElement>('screen-audio').checked);
     });
-    click('board-stop-presentation',()=>screen.stop());
+    click('board-stop-presentation',()=>{
+      if(screen.active||screen.pending)screen.stop();
+      else this.shared?.cancel();
+    });
     screen.addEventListener('change',()=>this.renderScreen(),options);
     this.dialog.addEventListener('keydown',event=>{
       if(this.tab!=='draw'||event.altKey||event.target instanceof Element&&event.target.closest('input,textarea,select'))return;
@@ -79,6 +100,10 @@ export class BoardPanel {
     this.renderDrawing();this.renderScreen();
   }
   get isOpen(){return this.dialog.open;}
+  private expand(active:boolean){
+    this.dialog.classList.toggle('expanded',active);
+    element('screen-size').textContent=active?'Reducir':'Ampliar';
+  }
   get dirty(){return this.drawing.dirty;}
   private showArtists(){
     const names=this.drawing.artists,label=element('board-artists');
@@ -98,7 +123,7 @@ export class BoardPanel {
     this.drawing.sync(room);
     this.showArtists();
     element('board-description').textContent=!room?'Tu dibujo es individual y se conserva al cerrar este panel.':
-      room.online?'Dibujen juntos en tiempo real. Podés deshacer el último trazo si es tuyo. La pantalla sigue siendo local.':
+      room.online?'Dibujen juntos en tiempo real. Podés deshacer el último trazo si es tuyo.':
       'Reconectando con la sala. Esperá para seguir dibujando.';
   }
   open(tab:Tab='draw'){
@@ -107,6 +132,7 @@ export class BoardPanel {
     this.selectTab(tab);this.preview();this.dialog.scrollTop=0;element(`board-tab-${tab}`).focus();
   }
   private selectTab(tab:Tab){
+    if(tab==='draw'&&this.shared?.watching)this.shared.cancel();
     this.drawing.finishStroke();this.tab=tab;
     for(const name of ['draw','screen'] as const){
       const active=name===tab;const button=element(`board-tab-${name}`);
@@ -116,8 +142,10 @@ export class BoardPanel {
     this.renderScreen();
   }
   close(){
+    this.expand(false);
     this.drawing.finishStroke();
     if(this.screen.active||this.screen.pending)this.screen.stop();
+    else if(this.shared?.reserved||this.shared?.waiting||this.shared?.watching)this.shared.cancel();
     this.video.pause();this.video.srcObject=null;
     if(!this.isOpen)return;
     this.dialog.close();this.callbacks.blocked(false);
@@ -136,18 +164,28 @@ export class BoardPanel {
     element('board-document-state').textContent=this.drawing.dirty?'Con dibujos':'Lienzo limpio';
   }
   private renderScreen(){
-    const active=this.screen.active,pending=this.screen.pending;
+    const active=this.screen.active,pending=this.screen.pending,s=this.shared;
+    const other=s?.presenter,watching=!!s?.watching;
     const button=element<HTMLButtonElement>('screen-toggle');
-    button.disabled=!this.screen.supported||this.destroyed;
-    button.textContent=active?'Dejar de presentar':pending?'Cancelar solicitud':'Presentar pantalla';button.setAttribute('aria-pressed',String(active));
-    element<HTMLInputElement>('screen-audio').disabled=active||pending;
-    element('board-stop-presentation').hidden=!active&&!pending;
-    element('board-stop-presentation').textContent=active?'Detener presentación':'Cancelar presentación';
-    element('screen-status').textContent=this.screen.supported?this.screen.message:'La captura no está disponible aquí. Abrí la oficina en HTTPS o localhost con un navegador de escritorio compatible.';
-    element('screen-status').dataset.error=String(this.screen.error||!this.screen.supported);
-    element('screen-source').textContent=active?`${this.screen.label} · ${this.screen.hasAudio?'Con audio de la fuente':'Sin audio de la fuente'}`:'Sin presentación activa';
-    element('screen-placeholder').hidden=active;this.video.hidden=!active;
-    const stream=this.isOpen&&this.tab==='screen'&&active?this.screen.stream:null;
+    button.disabled=this.destroyed||!!s&&(!s.available||s.waiting)||(other?!s.live:!this.screen.supported);
+    button.textContent=other?(watching?'Dejar de ver':'Ver presentación'):active?'Dejar de presentar':pending?'Cancelar solicitud':
+      s?.reserved?'Elegir pantalla':s?.waiting?'Reservando…':s?'Reservar turno':'Presentar pantalla';
+    button.setAttribute('aria-pressed',String(active||watching));
+    element<HTMLInputElement>('screen-audio').disabled=active||pending||!!other;
+    element('screen-audio').closest('label')!.hidden=!!other;
+    element('board-stop-presentation').hidden=!active&&!pending&&!s?.reserved;
+    element('board-stop-presentation').textContent=active?'Detener presentación':pending?'Cancelar presentación':'Liberar turno';
+    element('screen-privacy').textContent=s?'Toda la sala puede ver la presentación y escuchar el audio que incluyas. Al cerrar, solo se detiene tu propia captura.':
+      'A solas, la vista es local. Cerrar el pizarrón detiene tu captura.';
+    element('screen-status').textContent=s?.error||(other?(watching?(s.remote?'Viendo en directo.':'Conectando con la presentación…'):'Podés mirar sin activar cámara ni micrófono.'):
+      !this.screen.supported?'La captura requiere un navegador compatible en HTTPS o localhost.':
+      s?.reserved&&!pending?'Turno reservado por un minuto. Elegí qué compartir.':this.screen.message);
+    element('screen-status').dataset.error=String(!!s?.error||!other&&(this.screen.error||!this.screen.supported));
+    element('screen-source').textContent=other?other+(s.live?' está presentando':' reservó el turno'):active?`${this.screen.label} · ${this.screen.hasAudio?'Con audio de la fuente':'Sin audio de la fuente'}`:'Sin presentación activa';
+    const stream=this.isOpen&&this.tab==='screen'?(s?.remote??this.screen.stream):null;
+    if(!stream)this.expand(false);
+    element('screen-size').hidden=!stream;
+    element('screen-placeholder').hidden=!!stream;this.video.hidden=!stream;
     if(this.video.srcObject!==stream){
       this.video.pause();this.video.srcObject=stream??null;
       if(stream)void this.video.play().catch(()=>{

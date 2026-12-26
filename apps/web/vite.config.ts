@@ -9,6 +9,7 @@ async function serveRooms(server:EventEmitter|null){
   attachRooms(server);
 }
 export default defineConfig({
+  define: { 'import.meta.env.OFFICE_FUNCTION': JSON.stringify(process.env.VERCEL === '1') },
   build: { target: 'es2022' },
   plugins:[{
     name:'office-rooms',

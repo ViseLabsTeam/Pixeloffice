@@ -1,4 +1,4 @@
-/** Local display capture; the session transport can publish stream in a later stage. */
+/** Keep display capture independent of the camera and microphone. */
 export class ScreenShare extends EventTarget {
   private capture:MediaStream|undefined;
   private request=0;

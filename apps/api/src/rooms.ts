@@ -11,6 +11,8 @@ import {
 } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import { parseAppearance } from '@pixel-office/contracts/appearance';
+import { maxSignalBytes } from '@pixel-office/contracts';
+import { Calls, iceServers } from './calls';
 
 const scene=demoMap.scenes.find(s=>s.sceneId===demoMap.entry.sceneId)!;
 const spawn=scene.spawnPoints[demoMap.entry.spawnId]!;
@@ -32,6 +34,7 @@ type Guest={
   credit:number; last:number; dirty:boolean; lastStep:number; requestId:number;
 };
 type Room=Omit<RoomData,'members'|'tasks'|'stories'>&{
+  calls:Calls;
   board:TaskBoard;
   members:Map<string,Guest>; invite:string; expires:number; next:number;
 };
@@ -61,6 +64,7 @@ function drop(room:Room,guest:Guest){
   cancelPreview(room,guest);
   const id=guest.actor.id;
   room.members.delete(id);
+  room.calls.leave(id);
   room.board.leave(id);
   broadcast(room,{type:'tasks',tasks:room.board.tasks});
   publishStories(room);
@@ -178,12 +182,12 @@ function command(room:Room,guest:Guest,event:ClientEvent){
   error('La acción no es válida.');
 }
 
-export function attachRooms(server:EventEmitter,graceMs=30_000){
+export function attachRooms(server:EventEmitter,graceMs=30_000,path=roomPath){
   const rooms=new Map<string,Room>();
-  const sockets=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
+  const sockets=new WebSocketServer({noServer:true,maxPayload:maxSignalBytes,perMessageDeflate:false});
   const awaiting=new Set<WebSocket>();
   const upgrade=(req:IncomingMessage,socket:Duplex,head:Buffer)=>{
-    if(req.url!==roomPath)return;
+    if(req.url!==path)return;
     const origin=req.headers.origin,host=req.headers.host;
     if(!host||!origin||![`https://${host}`,`http://${host}`].includes(origin)||sockets.clients.size>=256){
       socket.destroy();return;
@@ -193,7 +197,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
   server.on('upgrade',upgrade);
   sockets.on('connection',ws=>{
     let room:Room|undefined,guest:Guest|undefined;
-    let windowStart=Date.now(),packets=0,writes=0,previews=0;
+    let windowStart=Date.now(),packets=0,writes=0,previews=0,signals=0,media=0;
     const timeout=setTimeout(()=>ws.terminate(),8000);
     const reject=(message:string)=>{send(ws,{type:'closed',message});ws.close(1008);};
     ws.on('error',()=>ws.terminate());
@@ -204,16 +208,26 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       cancelPreview(room,guest);
       guest.ws=undefined;guest.until=Date.now()+graceMs;
       guest.actor.online=false;guest.actor.moving=false;guest.actor.desk='';
+      room.calls.leave(guest.actor.id);
       broadcast(room,{type:'roster',members:roster(room)});
     });
     ws.on('message',(bytes,binary)=>{
       if(ws.readyState!==WebSocket.OPEN)return;
-      if(Date.now()-windowStart>=1000){windowStart=Date.now();packets=0;writes=0;previews=0;}
-      if(binary||++packets>90)return reject('Se excedió el límite de mensajes.');
+      if(Date.now()-windowStart>=1000){windowStart=Date.now();packets=0;writes=0;previews=0;signals=0;media=0;}
+      if(binary||++packets>210)return reject('Se excedió el límite de mensajes.');
       let event:ClientEvent;
       try{event=JSON.parse(bytes.toString());}catch{return reject('Mensaje ilegible.');}
       if(!event||typeof event!=='object')return reject('Mensaje inválido.');
+      if(event.type!=='signal'&&(!Buffer.isBuffer(bytes)||bytes.length>4096||packets-signals>90))return reject('Se excedió el límite de mensajes.');
       if(guest&&room){
+        if(event.type==='signal'){
+          if(++signals>120)return reject('Demasiados mensajes de llamada.');
+          room.calls.signal(guest.actor.id,event);return;
+        }
+        if(event.type==='media'){
+          if(++media>15||!keys(event,'type','state'))return reject('Control de llamada inválido.');
+          room.calls.change(guest.actor.id,event.state);return;
+        }
         if(event.type==='leave'&&keys(event,'type')){
           drop(room,guest);guest=undefined;
           if(!room.members.size)rooms.delete(room.invite);
@@ -244,7 +258,12 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       if(!identity)return reject('Revisá tu nombre y avatar.');
       if(!event.invite&&!event.token){
         if(rooms.size>=48)return reject('No quedan salas disponibles. Probá más tarde.');
-        room={invite:secret(),members:new Map(),messages:[],board:new TaskBoard(),files:[],paper:blankPaper(),next:0,expires:Date.now()+4*3600_000};
+        const members=new Map<string,Guest>();
+        const calls=new Calls(scene,()=>Array.from(members.values(),g=>g.actor),(id,event)=>{
+          const target=members.get(id)?.ws;
+          if(target)send(target,event);
+        });
+        room={invite:secret(),members,calls,messages:[],board:new TaskBoard(),files:[],paper:blankPaper(),next:0,expires:Date.now()+4*3600_000};
         rooms.set(room.invite,room);
       }else if(invitePattern.test(event.invite))room=rooms.get(event.invite);
       if(!room||room.expires<=Date.now())return reject('Esta sala terminó o el enlace es incorrecto.');
@@ -266,11 +285,12 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
       clearTimeout(timeout);
       guest.ws=ws;guest.until=Infinity;
       const members=roster(room);
-      send(ws,{type:'joined',id:guest.actor.id,token:guest.token,invite:room.invite,requestId:guest.requestId,
+      send(ws,{type:'joined',id:guest.actor.id,token:guest.token,invite:room.invite,requestId:guest.requestId,ice:iceServers(guest.actor.id),
         data:{members,messages:room.messages,tasks:room.board.tasks,stories:room.board.storiesFor(guest.actor.id),files:room.files,paper:room.paper}});
       for(const other of room.members.values())if(other.preview)
         send(ws,{type:'preview',author:other.actor.id,ink:other.preview});
       broadcast(room,{type:'roster',members},ws);
+      room.calls.joined(guest.actor.id);
     });
   });
   const heartbeat=setInterval(()=>{
@@ -282,6 +302,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
   const tick=setInterval(()=>{
     const now=Date.now();
     for(const room of rooms.values()){
+      room.calls.expire(now);
       const poses:Pose[]=[];
       for(const guest of room.members.values()){
         if(room.expires<=now){
@@ -297,7 +318,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000){
         poses.push({id,direction,position,moving,seq});
       }
       if(room.expires<=now||!room.members.size)rooms.delete(room.invite);
-      else if(poses.length)broadcast(room,{type:'motion',poses});
+      else if(poses.length){room.calls.sync();broadcast(room,{type:'motion',poses});}
     }
   },50);
   tick.unref();heartbeat.unref();

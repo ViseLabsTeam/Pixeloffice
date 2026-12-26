@@ -17,7 +17,16 @@ En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. P
 3. En cualquiera de las cuatro computadoras usá **E** o el botón que aparece al acercarte. [Tu personaje se sienta frente al monitor y tu mascota se acuesta al lado](capturas/escritorio.png). El equipo ve quién ocupa cada puesto. Al cerrar el panel volvés a caminar desde donde estabas. [Archivos](capturas/archivos.png) abre Docs, Sheets, Slides y Drive en otra pestaña. Se pueden compartir enlaces a documentos y repositorios en la sala. Cada servicio mantiene sus propios permisos.
 4. En **Código** escribí `organización/repositorio` para consultar hasta diez issues y PR públicos recientes de GitHub, o pegá directamente el enlace a un issue o PR. **Agregar al tablero** crea una tarea en la sala. Terminarla no modifica GitHub.
 
-Quien tenga el enlace puede entrar y ver el contenido mientras haya plazas. La sala se elimina al salir todos, al vencer las reservas de reconexión, a las cuatro horas o al reiniciar el servidor. Cámara, micrófono, presentación de pantalla y mascota permanecen locales. La transmisión de medios, Snake y Pong siguen pendientes.
+Quien tenga el enlace puede entrar y ver el contenido mientras haya plazas. La sala se elimina al salir todos, al vencer las reservas de reconexión, a las cuatro horas o al reiniciar el servidor. La mascota y la música son locales. Snake y Pong siguen pendientes.
+
+### Hablar y presentar
+
+1. En **Equipo → Sala** elegí **Unirme a la llamada**. Entrás con cámara y micrófono apagados, incluso si los estabas probando a solas. Activá cada uno por separado. También podés usar C y M mientras caminás.
+2. Acercate a otra persona que se haya unido. Entre ustedes se habilitan voz y video dentro de 480 unidades del mapa, sin postes ni tabiques de por medio. El panel muestra quién está hablando. Podés seguir caminando al cerrar Equipo.
+3. En el pizarrón abrí **Presentar pantalla → Reservar turno** y después **Elegir pantalla**. Hay un minuto para elegir la fuente. Las personas de la sala pueden seleccionar **Ver pantalla** sin unirse a la llamada. **Ampliar** oculta la barra lateral y Escape la recupera.
+4. Cerrar tu presentación libera el turno y conserva la cámara. Cerrar como espectador solo detiene tu recepción. Al salir de la sala o perder la conexión se apagan los dispositivos. Para compartir de nuevo tenés que volver a unirte.
+
+Las llamadas y presentaciones usan WebRTC entre navegadores. Compartí la invitación con gente de confianza. La conexión directa puede revelar tu dirección IP a los participantes conectados. Algunas redes requieren un servidor TURN. [Transporte, límites y pruebas](docs/llamadas.md).
 
 Cuentas, equipos persistentes, horarios, OAuth/APIs de Google, editor de mapas y tienda están fuera del alcance. Ver [inventario y faltantes de arte](docs/assets.md).
 
@@ -45,8 +54,8 @@ Abrí `http://127.0.0.1:5173`, elegí un avatar y un nombre y pulsá **Entrar a 
 ## Menú y configuración
 
 - **Perfil:** selección de avatar, nombre editable de 2 a 24 caracteres y salida al inicio.
-- **Audio:** encender/apagar micrófono, ganancia de 0 a 200 % y medidor de nivel. El control de otras voces ajusta un mezclador independiente de 0 a 100 %; no hay voces remotas hasta implementar las llamadas compartidas.
-- **Cámara:** permiso independiente del micrófono y vista previa. C/M también alternan estos dispositivos durante el recorrido. Requieren localhost o HTTPS y no transmiten a otras personas en esta etapa.
+- **Audio:** micrófono independiente, ganancia de 0 a 200 %, medidor de nivel y volumen de otras voces de 0 a 100 %.
+- **Cámara:** permiso y vista previa independientes. La captura requiere localhost o HTTPS. Fuera de una llamada solo vos ves la vista previa.
 - **Pantalla:** acceso al panel del pizarrón, selector nativo de pestaña/ventana/pantalla, audio opcional si la fuente lo permite y vista previa local. Cerrar el panel detiene la captura; cámara y micrófono conservan sus estados.
 - En **Música**, *Café junto al tren* suena en bucle al entrar a la oficina. Desmarcá **Reproducir al entrar** si preferís silencio. Podés pausar la pista, regular el volumen, elegir el ambiente 8 bit o abrir un archivo local. Solo vos escuchás la música.
 
@@ -76,7 +85,7 @@ Para inspeccionar geometría durante desarrollo, abrir `http://127.0.0.1:5173/?d
 
 ## Docker y pruebas de usuario
 
-La demo local usa el monitor OfficeDocker. La web en `http://localhost:8080` dirige las conexiones de sala a la API por Nginx. Los puertos se configuran con `.env.example`. Una publicación estática de `apps/web/dist` admite el recorrido individual y necesita un servidor WebSocket en el mismo origen para las salas.
+La demo local usa el monitor OfficeDocker. La web en `http://localhost:8080` dirige las conexiones de sala a la API por Nginx. Los puertos se configuran con `.env.example`. En Vercel, la web se conecta a la función del mismo origen en `/api/live`. En desarrollo y Docker usa `/office/live`.
 
 ## Estructura
 

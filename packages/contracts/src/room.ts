@@ -4,6 +4,24 @@ import type { Direction, Point } from './map';
 import type { BoardCommand, Proposal, Task } from './task-board';
 
 export const roomPath = '/office/live';
+export const functionPath = '/api/live';
+export const maxSignalBytes = 32 * 1024;
+export type MediaState = {
+  call:boolean; mic:boolean; camera:boolean;
+  presentation:'off'|'reserved'|'live'; sound:boolean; watching:string;
+};
+export const quiet = ():MediaState=>({call:false,mic:false,camera:false,presentation:'off',sound:false,watching:''});
+export type MediaLink = {
+  key:string; peer:string; offer:boolean; screen:boolean; audio:boolean; video:boolean;
+};
+export type MediaView = {
+  type:'media'; self:MediaState; presenter:string; live:boolean; links:MediaLink[]; error:string;
+};
+export type Signal = {type:'signal'; key:string} & (
+  | {kind:'offer'|'answer'; sdp:string}
+  | {kind:'ice'; candidate:string; mid:string}
+);
+export type IceServer = {urls:string; username?:string; credential?:string};
 export const invitePattern = /^[A-Za-z0-9_-]{24}$/;
 export const maxChat = 60;
 export const maxTasks = 40;
@@ -16,6 +34,8 @@ export type Resource = { id:number; title:string; url:string; author:string };
 export type RoomData = { members:Member[]; messages:Message[]; tasks:Task[]; stories:Proposal[]; files:Resource[]; paper:Paper };
 export type Step = { type:'step'; x:number; y:number; dt:number; seq:number };
 export type ClientEvent =
+  | { type:'media'; state:MediaState }
+  | Signal
   | { type:'enter'; invite:string; token:string; profile:Profile; map:string }
   | { type:'profile'; profile:Profile }
   | { type:'desk'; id:string }
@@ -28,7 +48,8 @@ export type ClientEvent =
   | { type:'share'; title:string; url:string }
   | { type:'unshare'; id:number };
 export type ServerEvent =
-  | { type:'joined'; id:string; invite:string; token:string; requestId:number; data:RoomData }
+  | { type:'joined'; id:string; invite:string; token:string; requestId:number; data:RoomData; ice:IceServer[] }
+  | MediaView | Signal
   | { type:'roster'; members:Member[] }
   | { type:'motion'; poses:Pose[] }
   | { type:'preview'; author:string; ink:Ink|null }

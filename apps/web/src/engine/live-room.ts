@@ -4,6 +4,7 @@ import {
 } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
 import type { LocalWorld } from './world';
+import { functionPath, type Signal, type MediaView, type IceServer } from '@pixel-office/contracts';
 
 const empty=():RoomData=>({members:[],messages:[],tasks:[],stories:[],files:[],paper:blankPaper()});
 const reservationKey='pixel-office.reconnect';
@@ -14,6 +15,7 @@ type Hooks={
   redraw:()=>void;
   update:(event:string)=>void;
   notice:(text:string)=>void;
+  media:(event:MediaView|Signal)=>void;
 };
 export class LiveRoom {
   data=empty();
@@ -38,6 +40,7 @@ export class LiveRoom {
   reason='';
   private token='';
   private socket?:WebSocket;
+  ice:IceServer[]=[];
   private retry=0;
   private deadline=0;
   private watchdog=0;
@@ -69,7 +72,7 @@ export class LiveRoom {
   private connect(){
     this.state=this.deadline?'retrying':'connecting';
     this.hooks.update('state');
-    const url=new URL(roomPath,location.href);
+    const url=new URL(import.meta.env.OFFICE_FUNCTION?functionPath:roomPath,location.href);
     url.protocol=location.protocol==='https:'?'wss:':'ws:';
     const socket=this.socket=new WebSocket(url);
     this.watchdog=window.setTimeout(()=>socket.close(),6500);
@@ -95,7 +98,7 @@ export class LiveRoom {
   }
   send(event:ClientEvent){
     if(!this.online||this.socket?.readyState!==WebSocket.OPEN)return false;
-    const packet=event.type==='step'||event.type==='leave'||event.type==='preview'?event:{...event,requestId:++this.requestId};
+    const packet=['step','leave','preview','media','signal'].includes(event.type)?event:{...event,requestId:++this.requestId};
     this.socket.send(JSON.stringify(packet));
     if(event.type==='ink')this.pendingInk.push(event.ink);
     return true;
@@ -120,6 +123,7 @@ export class LiveRoom {
   }
   private receive(event:ServerEvent){
     switch(event.type){
+      case 'media':case 'signal':this.hooks.media(event);return;
       case 'closed':this.fail(event.message);return;
       case 'error':
         if(event.rejectedInk){this.pendingInk.shift();this.hooks.update('preview');}
@@ -127,6 +131,7 @@ export class LiveRoom {
       case 'joined':{
         clearTimeout(this.watchdog);this.deadline=0;
         this.state='online';this.data=event.data;this.invite=event.invite;
+        this.ice=event.ice;
         this.id=event.id;this.token=event.token;this.remember();
         this.requestId=event.requestId;
         history.replaceState(null,'',this.link);
@@ -181,6 +186,7 @@ export class LiveRoom {
     this.socket?.close();this.socket=undefined;
     this.deadline=0;this.pending=[];this.wasMoving=false;
     this.token='';this.id='';this.data=empty();
+    this.ice=[];
     this.previews.clear();this.pendingInk.length=0;
   }
   private fail(message:string){

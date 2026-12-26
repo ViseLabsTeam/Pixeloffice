@@ -1,6 +1,6 @@
 # Pizarrón y presentación de pantalla
 
-El editor funciona en modo individual o compartido. La captura y la presentación de pantalla siguen siendo locales.
+El editor funciona en modo individual o compartido. A solas ves una vista previa. En una sala podés presentar a quienes elijan ver tu pantalla.
 
 ## Dibujar en equipo
 
@@ -30,7 +30,7 @@ El panel ocupa casi toda la pantalla. Herramientas, colores, acciones, pestañas
 ## Presentar pantalla
 
 1. Abrir **Presentar pantalla** dentro del pizarrón, o **Configuración → Pantalla → Abrir presentación**.
-2. Activar opcionalmente **Incluir audio**, y pulsar **Presentar pantalla**.
+2. En una sala, pulsar **Reservar turno** y luego **Elegir pantalla**. A solas, pulsar **Presentar pantalla**. La casilla **Incluir audio** permite solicitar el audio de la fuente.
 3. Elegir fuente y permisos en el selector del navegador. El soporte de audio depende del navegador y de la fuente elegida.
 4. La vista previa conserva proporción, no se refleja y no reproduce audio localmente. La cámara y el micrófono mantienen sus estados.
 5. Detener con el botón del panel, con el control del navegador o cerrando el pizarrón. Todas las pistas capturadas se liberan, incluso si una solicitud cancelada se resuelve más tarde.
@@ -52,8 +52,8 @@ Si no hay soporte de captura, el panel lo indica y permite seguir dibujando. Per
 
 El bitmap mantiene tamaño fijo; las coordenadas CSS de cada puntero se transforman a píxeles del documento con el rectángulo visible del canvas. Cambiar la resolución de pantalla sólo cambia su tamaño visual. `HISTORY_LIMIT` limita a ocho snapshots entre deshacer y rehacer: unos 16 MiB, además del bitmap y una copia del trazo activo. No se guarda el dibujo en almacenamiento persistente.
 
-La presentación expone `ScreenShare.stream` para la futura publicación de medios. Todavía no existe transporte ni reserva exclusiva de servidor: esta implementación no acredita las partes compartidas de V2-RF-014/015. El audio de pantalla no se mezcla con el micrófono ni se envía a los altavoces locales.
+El servidor concede un turno por sala. Lo libera al cancelar, cortar la conexión o cerrar la presentación. Si no se confirma la captura en un minuto, la reserva vence. La pantalla y su audio viajan por una conexión WebRTC independiente por espectador. [Detalles de las llamadas](llamadas.md).
 
-## Comprobación de la entrega
+## Antecedentes del editor original
 
 `npm run build` completó TypeScript, validación de las 112 imágenes y compilación de API/web. Se actualizaron las comprobaciones existentes del pizarrón para que abrirlo no altere su estado y para usar el lienzo al dibujar/borrar. No se ejecutaron pruebas automatizadas, recorridos de navegador ni selección de una pantalla real en esta entrega.

@@ -24,6 +24,7 @@
       <span id="work-label">Equipo</span><span id="work-badge" hidden></span>
     </button>
     <button id="desk-prompt" class="work-hud" type="button" hidden></button>
+    <div id="call-hud" hidden></div>
     <dialog id="work" aria-labelledby="work-title">
       <header>
         <div><p class="menu-eyebrow" id="work-context">PIXEL OFFICE</p><h2 id="work-title">Espacio de trabajo</h2></div>
@@ -53,6 +54,19 @@
           <input readonly aria-label="Enlace de invitación" id="invite-url" hidden/>
           <p class="work-note">Hasta 10 personas con el enlace. El contenido de la sala es temporal.</p>
           <div id="members" aria-label="Participantes"></div>
+          <div id="call-slot">
+            <section id="call" aria-label="Llamada de proximidad" hidden>
+              <div class="call-heading"><strong>Voz y video</strong><span id="call-state" role="status"></span></div>
+              <div id="call-peers"></div>
+              <div class="call-actions">
+                <button type="button" id="call-toggle">Unirme a la llamada</button>
+                <button type="button" id="call-mic" hidden>Micrófono</button>
+                <button type="button" id="call-camera" hidden>Cámara</button>
+              </div>
+              <p class="work-note" id="call-info">Hablá con quienes estén cerca. Entrás con la cámara y el micrófono apagados.</p>
+              <button type="button" id="see-screen" hidden></button>
+            </section>
+          </div>
           <button id="room-board" class="pixel-button quiet-button" type="button">Abrir pizarrón compartido ↗</button>
           <h3>Chat de la sala</h3>
           <div id="messages" role="log" aria-label="Mensajes"></div>
@@ -188,7 +202,7 @@
               <h3>Presentar pantalla</h3>
               <p class="menu-note">Mostrá una pestaña, ventana o pantalla desde el panel del pizarrón. La cámara puede seguir encendida.</p>
               <button id="open-presentation" class="pixel-button primary-button" type="button">Abrir presentación →</button>
-              <p class="menu-note">El navegador te permite elegir qué capturar. En esta versión la vista es local.</p>
+              <p class="menu-note">En una sala, reservá el turno antes de elegir la pantalla. A solas solo verás una vista previa.</p>
             </div>
             <div class="setting-card"><h3>Un pizarrón para tus ideas</h3><p class="menu-note">Tocá el pizarrón para dibujar. También podés acercarte y pulsar E o usar el botón que aparece.</p></div>
           </section>
@@ -323,7 +337,7 @@
         <div class="screen-controls"><button id="screen-toggle" class="pixel-button primary-button" type="button" aria-pressed="false">Presentar pantalla</button><label><input id="screen-audio" type="checkbox" /> Incluir audio, si la fuente lo permite</label></div>
         <p id="screen-source" class="menu-note">Sin presentación activa</p>
         <p id="screen-status" class="media-status" role="status" aria-live="polite"></p>
-        <p class="menu-note">Vista local: todavía no se transmite a otras personas. La captura se detiene al cerrar el pizarrón. El audio capturado no se reproduce en tus altavoces.</p>
+        <p class="menu-note" id="screen-privacy">A solas, la vista es local. Cerrar el pizarrón detiene tu captura.</p>
       </div>
       </div>
       <div class="board-workspace">

@@ -3,7 +3,7 @@ type Device = 'camera' | 'microphone';
 
 const labels: Record<Device, string> = { camera: 'cámara', microphone: 'micrófono' };
 
-export class LocalMedia {
+export class LocalMedia extends EventTarget {
   private readonly controller = new AbortController();
   private readonly tracks: Partial<Record<Device, MediaStreamTrack>> = {};
   private readonly desired: Record<Device, boolean> = { camera: false, microphone: false };
@@ -18,11 +18,15 @@ export class LocalMedia {
     private readonly status: HTMLElement,
     private readonly audio: AudioMixer
   ) {
+    super();
     for (const device of ['camera', 'microphone'] as const) {
       buttons[device].addEventListener('click', () => { void this.toggle(device); }, { signal: this.controller.signal });
     }
     this.render();
   }
+  get camera(){return this.tracks.camera;}
+  get mic(){return this.audio.microphoneStream?.getAudioTracks()[0];}
+  inCall=false;
 
   private message(value: string, error = false) {
     this.status.textContent = value;
@@ -42,6 +46,7 @@ export class LocalMedia {
     const cameraOn = this.tracks.camera?.readyState === 'live';
     this.preview.hidden = !cameraOn;
     this.placeholder.hidden = cameraOn;
+    this.dispatchEvent(new Event('change'));
   }
 
   private stop(device: Device) {
@@ -89,7 +94,7 @@ export class LocalMedia {
       if (device === 'microphone') await this.audio.enable();
       if (this.destroyed || requestId !== this.requestIds[device] || !this.desired[device]) return;
       const stream = await navigator.mediaDevices.getUserMedia(device === 'camera'
-        ? { video: true, audio: false } : { video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+        ? { video: {width:{ideal:640},height:{ideal:360},frameRate:{ideal:15,max:20}}, audio: false } : { video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
       const track = device === 'camera' ? stream.getVideoTracks()[0] : stream.getAudioTracks()[0];
       for (const extra of stream.getTracks()) if (extra !== track) extra.stop();
       if (!track || track.readyState !== 'live') {
@@ -115,7 +120,7 @@ export class LocalMedia {
           if (!this.destroyed && this.tracks.camera === track) this.message('Cámara encendida; no se pudo iniciar la vista previa.', true);
         });
       }
-      this.message(`${device === 'camera' ? 'Cámara encendida' : 'Micrófono encendido'}. Vista local; todavía no se transmite a otras personas.`);
+      this.message(`${device === 'camera' ? 'Cámara encendida' : 'Micrófono encendido'}. ${this.inCall?'Compartís con quienes estén cerca en la llamada.':'Solo vos. Unite a la llamada desde Sala para compartir.'}`);
     } catch (error) {
       if (requestId === this.requestIds[device] && !this.destroyed) {
         this.stop(device);
