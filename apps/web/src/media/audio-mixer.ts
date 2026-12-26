@@ -10,7 +10,7 @@ export class AudioMixer extends EventTarget {
   private meterValues:Uint8Array<ArrayBuffer>|undefined;
   private voicesGain:GainNode|undefined;
   private musicGain:GainNode|undefined;
-  private readonly voices=new Map<string,MediaStreamAudioSourceNode>();
+  private readonly voices=new Map<string,{source:MediaStreamAudioSourceNode;meter:AnalyserNode;data:Uint8Array<ArrayBuffer>}>();
   private ambient:AudioBuffer|undefined;
   private ambientSource:AudioBufferSourceNode|undefined;
   private ambientStarted=0;
@@ -97,15 +97,35 @@ export class AudioMixer extends EventTarget {
     this.micSource=undefined;this.micGain=undefined;this.meter=undefined;this.micDestination=undefined;this.meterValues=undefined;
     this.changed();
   }
-  // The future call transport hands received streams to this mixer.
-  // Ownership of those tracks remains with the transport, not the volume control.
-  async connectParticipant(id:string,stream:MediaStream){
+  async connectParticipant(id:string,stream:MediaStream,signal:AbortSignal){
     const context=await this.enable();
+    if(signal.aborted)return;
     this.disconnectParticipant(id);
-    const source=context.createMediaStreamSource(stream);source.connect(this.voicesGain!);
-    this.voices.set(id,source);this.changed();
+    // Chromium needs a playing media element to pull remote WebRTC audio.
+    // Keep it muted so only the gain-controlled Web Audio graph is audible.
+    const playout=new Audio();
+    playout.muted=true;playout.srcObject=stream;
+    void playout.play().catch(()=>{});
+    const source=context.createMediaStreamSource(stream),meter=context.createAnalyser();
+    meter.fftSize=512;
+    source.connect(meter).connect(this.voicesGain!);
+    this.voices.set(id,{source,meter,data:new Uint8Array(meter.fftSize)});
+    signal.addEventListener('abort',()=>{
+      playout.pause();playout.srcObject=null;this.disconnectParticipant(id);
+    },{once:true});
+    this.changed();
   }
-  disconnectParticipant(id:string){this.voices.get(id)?.disconnect();this.voices.delete(id);this.changed();}
+  speaking(id:string){
+    const voice=this.voices.get(id);
+    if(!voice)return false;
+    voice.meter.getByteTimeDomainData(voice.data);
+    return voice.data.some(v=>Math.abs(v-128)>9);
+  }
+  private disconnectParticipant(id:string){
+    const voice=this.voices.get(id);
+    if(!voice)return;
+    voice.source.disconnect();voice.meter.disconnect();this.voices.delete(id);this.changed();
+  }
 
   private ambientBuffer(context:AudioContext){
     if(this.ambient)return this.ambient;
@@ -181,7 +201,7 @@ export class AudioMixer extends EventTarget {
   stopMusic(){this.pauseMusic();this.ambientOffset=0;if(this.fileAudio.src)this.fileAudio.currentTime=0;}
   destroy(){
     this.destroyed=true;this.stopMusic();this.disconnectMicrophone();
-    for(const source of this.voices.values())source.disconnect();this.voices.clear();
+    for(const id of this.voices.keys())this.disconnectParticipant(id);
     this.fileAudio.onended=null;this.fileAudio.onerror=null;this.fileAudio.removeAttribute('src');this.fileAudio.load();
     if(this.fileUrl)URL.revokeObjectURL(this.fileUrl);
     this.fileSource?.disconnect();this.voicesGain?.disconnect();this.musicGain?.disconnect();

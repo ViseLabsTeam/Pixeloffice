@@ -1,6 +1,6 @@
 # Menú de entrada y configuración
 
-Implementación local incorporada el 2026-10-09. No implementa todavía sesiones compartidas ni llamadas entre participantes.
+La vista previa de dispositivos es privada hasta que te unís a la llamada y activás el micrófono o la cámara. Consultá [llamadas](llamadas.md).
 
 ## Crear un avatar
 
@@ -33,7 +33,7 @@ El avatar no recibe teclas ni arrastres mientras el menú está abierto. Los col
 | Control | Efecto real |
 | --- | --- |
 | Micrófono, 0–200 % | Ganancia de la señal capturada; 100 % = ganancia 1. El medidor muestra el nivel posterior al ajuste. No reproduce la voz propia por los altavoces. |
-| Otras voces, 0–100 % | Ganancia común de las señales entregadas a `AudioMixer.connectParticipant`. La interfaz indica que no hay voces conectadas mientras no exista transporte de llamadas. |
+| Otras voces, 0–100 % | Ganancia común de las voces y del audio remoto de las presentaciones. |
 | Cámara | Captura independiente y vista previa local reflejada. Permiso denegado, dispositivo ausente o solicitud cancelada permiten seguir usando la oficina. |
 | Pantalla | Abre el panel del pizarrón. La presentación usa el selector del navegador y termina al cerrar ese panel. Puede capturar audio de la fuente si está disponible; no lo reproduce en los altavoces locales. |
 | Música, 0–100 % | El volumen inicial es 35 % y se ajusta por separado de las voces. Elegí **Café cozy** para escuchar *Café junto al tren*, **Ambiente 8 bit** para escuchar *Tarde de píxeles* o **Elegir archivo…** para abrir música de tu equipo. |
@@ -52,14 +52,14 @@ La música se escucha solo en tu navegador. Los archivos locales se quedan en tu
 | `apps/web/src/ui/office-menu.ts` | Ingreso, validación del nombre, navegación, foco, ajustes y bloqueo del input. |
 | `apps/web/src/ui/preferences.ts` | Valores iniciales, límites y almacenamiento por pestaña. |
 | `apps/web/src/media/local-media.ts` | Permisos, captura, cancelación y liberación de pistas. |
-| `apps/web/src/media/audio-mixer.ts` | Ganancias, medidor, música y conexiones para futuras voces recibidas. |
+| `apps/web/src/media/audio-mixer.ts` | Ganancias, medidor, música y reproducción de las voces recibidas. |
 | `apps/web/public/assets/music/cafe-junto-al-tren.mp3` | Instrumental original generado con Sound y editado para repetirse. Se descarga al iniciar la reproducción. |
 | `apps/web/src/app/main.ts` | Conexión del menú con mundo, controles y desmontaje. |
 
-Para futuras llamadas, publicar `AudioMixer.microphoneStream` permite respetar la ganancia del micrófono. Entregar cada voz recibida a `connectParticipant(id, stream)` permite respetar el volumen de otras voces; retirar su nodo con `disconnectParticipant(id)`. Las pistas remotas pertenecen al transporte, que debe cerrarlas al desconectar. Esta interfaz no sustituye la señalización, permisos de sesión ni transporte de audio/vídeo pendientes.
+La llamada publica `AudioMixer.microphoneStream` con la ganancia elegida. El mezclador conecta cada pista recibida a la salida de voces y la desconecta al finalizar la conexión.
 
 El editor y la captura de pantalla se describen en [pizarrón y presentación](pizarron-presentacion.md). Su panel puede abrirse sobre Configuración; el cierre devuelve el foco al menú y conserva el bloqueo del movimiento hasta cerrar ambos.
 
-## Comprobación de esta entrega
+## Antecedentes del menú original
 
 `npm run build` completó TypeScript, validación de las 112 imágenes y compilación de API/web. Los recorridos existentes de navegador se adaptaron para entrar por el nuevo menú. No se ejecutaron pruebas de navegador ni pruebas con dispositivos de captura físicos en esta entrega.

@@ -3,7 +3,8 @@ import { WebSocket } from 'ws';
 import { once } from 'node:events';
 import { demoMap } from '@pixel-office/contracts/demo';
 import { models } from '@pixel-office/contracts/appearance';
-import { resourceLink, roomPath, type ServerEvent } from '@pixel-office/contracts';
+import { quiet, resourceLink, roomPath, type ServerEvent } from '@pixel-office/contracts';
+import { audible, Calls } from '../../apps/api/src/calls';
 import { buildApp } from '../../apps/api/src/app';
 
 type Of<T extends ServerEvent['type']>=ServerEvent&{type:T};
@@ -26,7 +27,7 @@ async function connect(invite='',token='',extra={}){
   socket.on('message',data=>events.push(JSON.parse(data.toString())));
   let requestId=0;
   const send=(value:{type:string;[key:string]:unknown})=>{
-    const packet=['enter','step','leave','preview'].includes(value.type)?value:{requestId:++requestId,...value};
+    const packet=['enter','step','leave','preview','media','signal'].includes(value.type)?value:{requestId:++requestId,...value};
     socket.send(JSON.stringify(packet));
   };
   const take=async<T extends ServerEvent['type']>(type:T):Promise<Of<T>>=>{
@@ -44,6 +45,70 @@ async function connect(invite='',token='',extra={}){
 }
 
 describe('salas temporales en el servidor de la API',()=>{
+  it('limita las conversaciones por distancia, postes y tabiques del estudio',()=>{
+    const scene=demoMap.scenes[0]!;
+    expect(audible(scene,{x:520,y:600},{x:610,y:600})).toBe(true);
+    expect(audible(scene,{x:520,y:400},{x:610,y:400})).toBe(false);
+    expect(audible(scene,{x:520,y:900},{x:610,y:900})).toBe(false);
+    expect(audible(scene,{x:600,y:600},{x:1200,y:600})).toBe(false);
+  });
+  it('avisa a espectadores sin llamada cuando vence el turno o se retira quien presenta',async()=>{
+    const host=await connect(),a=await host.take('joined');
+    const guest=await connect(a.invite),b=await guest.take('joined');
+    const updates:ServerEvent[]=[];
+    const calls=new Calls(demoMap.scenes[0]!,()=>b.data.members,(id,event)=>{if(id===b.id)updates.push(event);});
+    calls.change(a.id,{...quiet(),presentation:'reserved'});
+    calls.expire(Date.now()+61_000);
+    expect(updates.at(-1)).toMatchObject({presenter:'',live:false});
+    calls.change(a.id,{...quiet(),presentation:'reserved'});
+    calls.change(a.id,{...quiet(),presentation:'live'});
+    expect(updates.at(-1)).toMatchObject({presenter:a.id,live:true});
+    calls.leave(a.id);
+    expect(updates.at(-1)).toMatchObject({presenter:'',live:false});
+  });
+  it('entrega la señal solo a la pareja autorizada y revoca la clave al salir de la llamada',async()=>{
+    const one=await connect(),a=await one.take('joined');
+    const two=await connect(a.invite),b=await two.take('joined');
+    const other=await connect();await other.take('joined');
+    one.send({type:'media',state:{...quiet(),call:true,mic:true}});
+    expect((await one.take('media')).links).toEqual([]);
+    await two.take('media');
+    two.send({type:'media',state:{...quiet(),call:true}});
+    const first=(await one.take('media')).links[0]!,second=(await two.take('media')).links[0]!;
+    expect(first).toMatchObject({offer:true,peer:b.id});
+    expect(second).toMatchObject({offer:false,peer:a.id,key:first.key,audio:true,video:false});
+    const signal={type:'signal',kind:'offer',sdp:'v=0\r\n'+'x'.repeat(7000),key:first.key};
+    other.send(signal);one.send({...signal,actor:b.id});one.send(signal);
+    expect(await two.take('signal')).toEqual(signal);
+    two.send({type:'media',state:quiet()});
+    expect((await one.take('media')).links).toEqual([]);
+    one.send({type:'signal',kind:'ice',mid:'0',candidate:'candidate:1',key:first.key});
+    one.send({type:'chat',text:'sigo acá'});await two.take('message');
+    expect(two.events.some(e=>e.type==='signal')).toBe(false);
+    expect(other.events).toEqual([]);
+  });
+  it('reserva un solo turno, mantiene la cámara y libera la pantalla en un corte',async()=>{
+    const host=await connect(),a=await host.take('joined');
+    const guest=await connect(a.invite);await guest.take('joined');
+    host.send({type:'media',state:{...quiet(),presentation:'live'}});
+    expect((await host.take('media')).error).toMatch(/reservá/);
+    await guest.take('media');
+    const state={...quiet(),call:true,camera:true,presentation:'reserved'};
+    host.send({type:'media',state});
+    for(const client of [host,guest])expect((await client.take('media')).presenter).toBe(a.id);
+    guest.send({type:'media',state});
+    expect((await guest.take('media')).error).toMatch(/turno/);
+    host.send({type:'media',state:{...state,presentation:'live'}});
+    for(const client of [host,guest])expect((await client.take('media')).live).toBe(true);
+    guest.send({type:'media',state:{...quiet(),call:true,watching:a.id}});
+    const links=(await guest.take('media')).links;
+    expect(links.map(l=>l.screen).sort()).toEqual([false,true]);
+    expect(links.every(l=>l.video)).toBe(true);
+    host.socket.close();
+    expect(await guest.take('media')).toMatchObject({presenter:'',links:[],self:{watching:''}});
+    guest.send({type:'media',state});
+    expect((await guest.take('media')).self.presentation).toBe('reserved');
+  });
   it('distribuye vistas previas simultáneas en la sala y confirma cada trazo una sola vez',async()=>{
     const one=await connect(),a=await one.take('joined');
     const two=await connect(a.invite),b=await two.take('joined');

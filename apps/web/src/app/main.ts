@@ -14,6 +14,7 @@ import { AudioMixer } from '../media/audio-mixer';
 import { OfficeMenu } from '../ui/office-menu';
 import { ScreenShare } from '../media/screen-share';
 import { BoardPanel } from '../ui/board-panel';
+import { CallPanel } from '../ui/call-panel';
 
 function element<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -118,7 +119,9 @@ const live:LiveRoom=new LiveRoom({
   world:()=>world,
   profile:()=>({name:world.displayName,look}),
   redraw:wake,
+  media:event=>calls.receive(event),
   update:event=>{
+    if(event==='state'||event==='joined'||event==='roster')calls.sync();
     if(event==='preview'){board.preview();return;}
     if(event==='drawing'||event==='joined')board.sync(live);
     if(event==='drawing')return;
@@ -146,6 +149,7 @@ const live:LiveRoom=new LiveRoom({
     else work.notice(text);
   }
 });
+const calls=new CallPanel(live,localMedia,screenShare,audio,board,controller.signal);
 const work:Work=new Work(live,on=>{
   if(!on){
     if(work.atDesk&&live.online)live.send({type:'desk',id:''});
