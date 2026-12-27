@@ -2,6 +2,10 @@
 
 ## Estudio · demo-v6
 
+El [catálogo](../apps/web/src/engine/catalog.ts) identifica cada pieza por familia y tipo. Los [sillones y mesas de centro](../apps/web/src/rendering/furniture.ts) se dibujan en memoria a 82 × 43 y 56 × 32 píxeles respectivamente. La tienda y la oficina usan el mismo dibujo. Se conservan los anclajes, la profundidad y las colisiones del estudio.
+
+La pista instrumental [Lluvia de neón](../apps/web/public/assets/music/lluvia-de-neon.mp3) se generó para Pixel Office con Sound. Dura 64 segundos. Se ajustó el volumen al de Café junto al tren, se suavizaron los extremos y se exportó a MP3 estéreo de 48 kHz. Se descarga al iniciar la reproducción.
+
 El rediseño del 21 de diciembre de 2026 usa 20 PNG con 64 regiones en `apps/web/public/assets/studio/`. Los personajes se generan con el [molde compartido](../apps/web/src/avatar/art.ts) y la oficina desde [scripts/art](../scripts/art). La [guía de ajuste](ajuste-mapa-oficina.md) describe sus medidas y animaciones.
 
 ## Entrega anterior · demo-v5

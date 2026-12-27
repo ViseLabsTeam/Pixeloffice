@@ -9,13 +9,49 @@
   </head>
   <body>
     <main aria-label="Oficina Pixel Office">
-      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e t p r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
+      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e t p b r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
     </main>
     <div class="sr-only">
-      <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. P abre las opciones de tu mascota. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
+      <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. P abre las opciones de tu mascota. B abre la tienda. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
       <p id="hint"></p>
       <p id="status" role="status" aria-live="polite">Cargando la oficina…</p>
     </div>
+    <button id="shop-open" type="button" class="work-hud" hidden aria-haspopup="dialog" title="Personalizar oficina · B">
+      <span>Tienda</span><i class="coin" aria-hidden="true"></i><span id="coin-count">0</span><span class="sr-only"> monedas</span>
+    </button>
+    <dialog id="shop" aria-labelledby="shop-title">
+      <header>
+        <div><p class="menu-eyebrow">PIXEL OFFICE</p><h2 id="shop-title">Tienda</h2></div>
+        <div class="shop-progress">
+          <div><span id="shop-time"></span><span id="shop-next"></span></div>
+          <progress id="coin-progress" aria-label="Progreso para la próxima moneda"></progress>
+        </div>
+        <strong class="shop-balance"><i class="coin" aria-hidden="true"></i><span id="shop-balance"></span><span class="sr-only">monedas</span></strong>
+        <button id="shop-close" class="close-button" type="button" aria-label="Cerrar tienda">×</button>
+      </header>
+      <div id="shop-categories" role="group" aria-label="Categorías de la tienda"></div>
+      <div class="shop-body">
+        <section class="shop-preview" aria-label="Vista previa">
+          <canvas id="shop-scene" width="168" height="120" aria-hidden="true"></canvas>
+          <div class="shop-detail">
+            <div><p id="item-type" class="menu-eyebrow"></p><h3 id="item-name"></h3></div>
+            <button class="pixel-button primary-button" id="item-use" type="button"></button>
+          </div>
+          <p id="item-note" role="status"></p>
+        </section>
+        <section class="shop-catalog" aria-label="Catálogo">
+          <div class="shop-tools">
+            <select id="shop-family" aria-label="Familia de muebles"><option value="">Todas las familias</option></select>
+            <button id="shop-owned" class="pixel-button" type="button" aria-pressed="false">Mis compras</button>
+          </div>
+          <div id="shop-items"></div>
+        </section>
+      </div>
+      <footer>
+        <span>Ganás 1 moneda cada 5 min con la oficina visible.</span>
+        <span id="shop-save">Guardado en este navegador.</span>
+      </footer>
+    </dialog>
     <button id="open-settings" class="pixel-gear" type="button" aria-label="Abrir configuración" title="Configuración · Esc" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 0h4v3h2V1h2v3h2v6h-3v2h2v2h-3v2H6v-3H4v2H2v-3H0V6h3V4H1V2h3v2h2zm0 6v4h4V6z" fill="currentColor" fill-rule="evenodd"/></svg>
     </button>
@@ -220,6 +256,7 @@
             <div class="track-actions" role="group" aria-label="Elegir música">
               <button id="music-cozy" class="pixel-button quiet-button" type="button">Café cozy</button>
               <button id="music-ambient" class="pixel-button quiet-button" type="button">Ambiente 8 bit</button>
+              <button id="music-rain" class="pixel-button quiet-button" type="button" hidden>Lluvia de neón</button>
               <button id="music-file-button" class="pixel-button quiet-button" type="button">Elegir archivo…</button>
               <input id="music-file" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden />
             </div>

@@ -6,13 +6,15 @@ import { petStyles, type PetAction, type PetConfig, type PetStyle } from '../eng
 import { petPortrait } from '../rendering/pet';
 import { collectionKey, loadCollection, saveCollection, shortName, type SavedAvatar } from './preferences';
 import { AvatarEditor } from './avatar-editor';
+import { clothes, pets, skins, type Item, type Clothing } from '../engine/catalog';
+import type { Wallet } from '../engine/progress';
 
 interface Callbacks {
   select:(model:AvatarModel,look:Appearance,atlas?:HTMLCanvasElement)=>void;
   pet:(config:PetConfig,action?:PetAction)=>void;
   blocked:(on:boolean)=>void;
 }
-const petLabels={cat:'Gato',dog:'Perro',none:'Sin mascota'};
+const petLabels={cat:'Gato',dog:'Perro',bunny:'Conejo',panda:'Panda',none:'Sin mascota'};
 const styleLabels={classic:'Clásico',gala:'Gala',snow:'Nieve',bloom:'Flor',royal:'Corona'};
 function portrait(look:Appearance){
   const canvas=document.createElement('canvas');
@@ -30,7 +32,7 @@ export class Wardrobe {
   private petStyle:PetStyle='classic';
   private inOffice=false;
 
-  constructor(private map:MapBundle, private callbacks:Callbacks, signal:AbortSignal) {
+  constructor(private map:MapBundle, private callbacks:Callbacks, signal:AbortSignal,private wallet:Wallet) {
     this.editor=new AvatarEditor((look,name,copy)=>{
       const collection=this.saved.data;
       const original=copy?undefined:collection.avatars.find(a=>a.id===this.editing?.id);
@@ -43,18 +45,24 @@ export class Wardrobe {
         collection.avatars.unshift({id,name:copyName,look});
       }
       collection.avatarId=id;
+      delete collection.outfit;
       this.persist();this.render();
     },()=>{
       const collection=this.saved.data;
       collection.avatars=collection.avatars.filter(a=>a.id!==this.editing?.id);
       collection.avatarId=collection.avatars[0]?.id??models[0]!.id;
+      delete collection.outfit;
       this.persist();this.render();
-    },signal);
+    },signal,(part,id)=>{
+      const item=part==='top'?clothes.find(item=>item.top===id):
+        part==='ears'?skins.find(item=>item.look.ears===id):undefined;
+      return !item||this.owns(item);
+    });
     for(const button of document.querySelectorAll('.edit-avatar')){
       button.addEventListener('click',()=>{
         const {avatars,avatarId}=this.saved.data;
         this.editing=avatars.find(a=>a.id===avatarId);
-        const look=this.editing?.look??models.find(m=>m.id===avatarId)?.look??models[0]!.look;
+        const look=this.currentLook();
         this.editor.open(look,this.editing?.name??(avatars.length?'Avatar '+(avatars.length+1):'Mío'),!!this.editing);
       },{signal});
     }
@@ -63,19 +71,63 @@ export class Wardrobe {
         const item=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-avatar]');
         if(!item)return;
         this.saved.data.avatarId=item.dataset.avatar!;
+        delete this.saved.data.outfit;
         this.persist();this.select();
       },{signal});
     }
     this.setupPet(signal);
+    let inventory=wallet.state.owned.join();
+    wallet.addEventListener('change',()=>{
+      if(inventory===wallet.state.owned.join())return;
+      inventory=wallet.state.owned.join();
+      this.render();
+      this.callbacks.pet(this.pet);
+    },{signal});
     window.addEventListener('storage',event=>{
       if(event.key!==collectionKey&&event.key!==null)return;
       Object.assign(this.saved,loadCollection());
       this.render();
-      this.callbacks.pet(this.saved.data.pet);
+      this.callbacks.pet(this.pet);
     },{signal});
     signal.addEventListener('abort',()=>this.petDialog.close(),{once:true});
     this.render();
-    callbacks.pet(this.saved.data.pet);
+    callbacks.pet(this.pet);
+  }
+
+  private owns(item:Item){return this.wallet.state.owned.includes(item.id);}
+  get pet(){
+    const pet=this.saved.data.pet;
+    const extra=pets.find(item=>item.kind===pet.kind);
+    return extra&&!this.owns(extra)?{...pet,kind:'cat' as const}:pet;
+  }
+  private get designs(){
+    return [...this.saved.data.avatars,...skins.filter(item=>this.owns(item))];
+  }
+  private currentLook(){
+    const {avatarId,outfit}=this.saved.data;
+    const base=this.designs.find(a=>a.id===avatarId)??models.find(a=>a.id===avatarId)??models[0]!;
+    const piece=clothes.find(item=>item.top===outfit&&this.owns(item));
+    return piece?{...base.look,top:piece.top,...piece.colors}:base.look;
+  }
+  preview(item:Clothing){
+    return {...this.currentLook(),top:item.top,...item.colors};
+  }
+  wearing(item:Item){
+    if(item.category==='pet')return item.kind===this.pet.kind;
+    if(item.category==='skin')return item.id===this.saved.data.avatarId;
+    return item.category==='clothing'&&item.top===this.saved.data.outfit;
+  }
+  equip(item:Item){
+    if(!this.owns(item))return;
+    const data=this.saved.data;
+    if(item.category==='skin'){
+      data.avatarId=item.id;
+      delete data.outfit;
+    }
+    if(item.category==='clothing')data.outfit=this.wearing(item)?undefined:item.top;
+    if(item.category==='pet')data.pet={...data.pet,kind:item.kind};
+    this.persist();this.render();
+    if(item.category==='pet')this.callbacks.pet(this.pet);
   }
 
   private persist(){
@@ -87,10 +139,13 @@ export class Wardrobe {
   }
   private render(){
     this.warn();
-    const {avatars,pet}=this.saved.data;
+    const pet=this.pet;
+    for(const item of pets){
+      this.petDialog.querySelector<HTMLButtonElement>('[data-kind="'+item.kind+'"]')!.hidden=!this.owns(item);
+    }
     for(const group of document.querySelectorAll<HTMLElement>('.avatar-picker')){
       group.replaceChildren();
-      for(const {id,name,look} of [...avatars,...models.map(m=>({...m,name:m.label}))]){
+      for(const {id,name,look} of [...this.designs,...models.map(m=>({...m,name:m.label}))]){
         const button=document.createElement('button');
         button.type='button';button.dataset.avatar=id;
         const sprite=document.createElement('span');
@@ -107,8 +162,8 @@ export class Wardrobe {
     this.select();
   }
   private select(){
-    const {avatarId,avatars}=this.saved.data;
-    const custom=avatars.find(item=>item.id===avatarId);
+    const {avatarId}=this.saved.data;
+    const custom=this.designs.find(item=>item.id===avatarId);
     const base=this.map.avatar.models.find(item=>item.avatarId===avatarId)??this.map.avatar.models[0]!;
     const selected=custom?.id??base.avatarId;
     for(const button of document.querySelectorAll<HTMLButtonElement>('.avatar-picker button')){
@@ -119,10 +174,10 @@ export class Wardrobe {
           group.scrollTop=button.offsetTop;
       }
     }
-    const look=custom?.look??models.find(m=>m.id===base.avatarId)!.look;
+    const look=this.currentLook();
     for(const node of document.querySelectorAll('.avatar-preview'))node.replaceChildren(portrait(look));
     document.querySelector('.art-caption')!.textContent=custom?.name??base.label;
-    this.callbacks.select(base,look,custom?avatarCanvas(look):undefined);
+    this.callbacks.select(base,look,custom||this.saved.data.outfit?avatarCanvas(look):undefined);
   }
 
   private setupPet(signal:AbortSignal){
@@ -154,7 +209,7 @@ export class Wardrobe {
   openPet(inOffice=true){
     if(this.petDialog.open)return;
     this.inOffice=inOffice;
-    this.petKind=this.saved.data.pet.kind;
+    this.petKind=this.pet.kind;
     this.petStyle=this.saved.data.pet.style;
     this.petName.value=this.saved.data.pet.name;
     this.previewPet();

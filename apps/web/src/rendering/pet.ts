@@ -2,6 +2,16 @@ import { type Direction } from '@pixel-office/contracts';
 import { type Companion, type PetAction, type PetConfig, type PetStyle } from '../engine/companion';
 
 const faces={
+  bunny:[
+    '..##......##..','.#op#....#po#.','.#op#....#po#.','.#op######po#.',
+    '.#oooooooooo#.','#oooooooooooo#','#oowwwwwwwwoo#','#ow#wwwwww#wo#',
+    '#ow#wwwwww#wo#','#wppwwrrwwppw#','.#wwww##wwww#.','..#wwwwwwww#..','...########...'
+  ],
+  panda:[
+    '.###......###.','#bbb######bbb#','#bbowwwwwwobb#','#bowwwwwwwwob#',
+    '.#wwwwwwwwww#.','#wwbbwwwwbbww#','#wbbbbwwbbbbw#','#wb#bbwwbb#bw#',
+    '#wb#bwwwwb#bw#','#wwbww##wwbww#','.#wpwwwwwwpw#.','..#wwwwwwww#..','...########...'
+  ],
   cat:[
     '.##........##.','.#o#......#o#.','.#op######po#.','.#ppooccoopp#.',
     '.#oococcocoo#.','#oooccooccooo#','#ooowwwwwwooo#','#oo#wwwwww#oo#',
@@ -14,10 +24,14 @@ const faces={
   ]
 };
 const sideFaces={
+  bunny:['..##.##.....','.#op#op#....','.#op#op#....','.#op####....','.#oooooo##..','#oooooowww#.','#ooooowwwww#','#ooowwww#ww#','#ooowwww#ww#','#ooowwppwww#','.#oowwwwwwr#','..#wwwwwww#.','...#######..'],
+  panda:['..###.......','.#bbb####...','#bbbowwww#..','#bbowwwwww#.','.#owwwwwww#.','#oowwwbbbw#.','#oowwbbbbbw#','#oowwbbb#bw#','#oowwwbb#bw#','#oowwwwppw##','.#oowwwwww##','..#wwwwwww#.','...#######..'],
   cat:['.#......##..','.#o#...#o#..','.#op###po#..','.#ppoooooo#.','.#oocococo#.','#oooccooooo#','#ooocooowww#','#ooccoww#ww#','#oooowww#ww#','#ooowwwwwww#','.#oowwppwwr#','..#wwwwwww#.','...#######..'],
   dog:['...#####....','..#ooooo#...','.#occcooo#..','.#cccccooo#.','#obccccoow#.','#obccccoow#.','#obcccoowww#','#obbbcoo#ww#','#oobbwoo#ww#','#ooowwwwww##','.#oowwwwww##','..#wwwwppw#.','...####rr#..']
 };
 const backFaces={
+  bunny:['..##......##..','.#oo#....#oo#.','.#oo#....#oo#.','.#oo######oo#.','.#oooooooooo#.','#oooooooooooo#','#oooooooooooo#','#oooooooooooo#','#oooooooooooo#','#cooooooooooc#','.#cooooooooc#.','..#cccccccc#..','...########...'],
+  panda:['.###......###.','#bbb######bbb#','#bbowwwwwwobb#','#bowwwwwwwwob#','.#wwwwwwwwww#.','#owwwwwwwwwwo#','#owwwwwwwwwwo#','#owwwwwwwwwwo#','#owwwwwwwwwwo#','#oowwwwwwwwoo#','.#oooooooooo#.','..#bbbbbbbb#..','...########...'],
   cat:['.##........##.','.#o#......#o#.','.#oo######oo#.','.#oooooccooo#.','.#oococcocoo#.','#oooccooccooo#','#ocooooooooco#','#oocoooooocoo#','#ooocoooocooo#','#cooooooooooc#','.#cooooooooc#.','..#cccccccc#..','...########...'],
   dog:['....######....','..##oooooo##..','.#ccoooooocc#.','#cccooooooccc#','#ccboooooobcc#','#ccboooooobcc#','#cboooooooobc#','#cboooooooobc#','.#boooooooob#.','..#cooooooc#..','..#cooooooc#..','...#cccccc#...','....######....']
 };
@@ -41,6 +55,8 @@ function sprite(kind:PetConfig['kind'],style:PetStyle,direction:Direction,phase:
   const colors:Record<string,string>={
     '#':ink,w:'#fff3d4',o:kind==='dog'?'#df9956':'#ffb04e',c:kind==='dog'?'#9a4f3d':'#d76835',
     b:'#673849',p:'#ff937b',r:'#be4857',t:'#297886',a:'#70d7bd',g:'#ffda68',
+    ...(kind==='bunny'?{o:'#fff4e6',c:'#e3b6a6'}:{}),
+    ...(kind==='panda'?{o:'#485572',c:'#33324c',b:'#45435e',w:'#fff9ed'}:{}),
     ...(style==='classic'?{}:coats[style])
   };
   const paint=(x:number,y:number,rows:string[])=>{
@@ -85,6 +101,9 @@ function sprite(kind:PetConfig['kind'],style:PetStyle,direction:Direction,phase:
   if(direction==='left'){ctx.translate(24,0);ctx.scale(-1,1);}
   const tail=()=>{
     const x=side?0:back?11:16;
+    if(kind==='bunny'||kind==='panda'){
+      paint(x,12-bob,['.###.','#www#','#wwo#','#ooo#','.###.']);return;
+    }
     paint(x,11-bob-(phase===1?1:0),side?
       ['.###....','#ww#....','#co#....','.#oo#...','..#co###','...#cooo','....####']:
       ['....###.','....#ww#','....#oc#','...#coo#','###ooc#.','oocc##..','####....']);

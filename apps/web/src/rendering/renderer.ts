@@ -1,5 +1,7 @@
 import { petFeet } from '../engine/companion';
 import { drawPet } from './pet';
+import { furnitureSprite } from './furniture';
+import type { Furniture } from '../engine/catalog';
 import { avatarCanvas } from '../avatar/atlas';
 import { directions, frameWidth, frameHeight } from '../avatar/art';
 import type { Member } from '@pixel-office/contracts';
@@ -15,6 +17,7 @@ export class Renderer {
   private animationDirection: Direction | undefined;
   private animationTime=0;
   customAtlas?: HTMLCanvasElement;
+  furniture:Furniture={};
   peers:Member[]=[];
   sharing=false;
   private sheets=new Map<string,{signature:string;canvas:HTMLCanvasElement}>();
@@ -143,7 +146,13 @@ export class Renderer {
   private drawObject(object:SceneObject){
     const asset=assetById(this.map,object.assetId),source=asset.sourceRect;
     const area=spriteRect(this.map,asset.assetId,object.position);
-    this.context.drawImage(this.cache.get(asset.assetId),source.x,source.y,source.width,source.height,
+    const id=asset.assetId;
+    let sprite:CanvasImageSource=this.cache.get(id);
+    if(id==='sofa'||id==='coffee-table'){
+      const family=this.furniture[id];
+      if(family)sprite=furnitureSprite(id,family);
+    }
+    this.context.drawImage(sprite,source.x,source.y,source.width,source.height,
       Math.round(area.x),Math.round(area.y),area.width,area.height);
   }
   private drawDebugGeometry(scene:Scene,world:LocalWorld){

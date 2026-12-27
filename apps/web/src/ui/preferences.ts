@@ -1,5 +1,6 @@
 import { parseAppearance, type Appearance } from '../avatar/art';
 import { petStyles, type PetConfig } from '../engine/companion';
+import { clothes, pets, type Outfit } from '../engine/catalog';
 
 export interface Preferences {
   displayName: string;
@@ -16,6 +17,7 @@ export interface SavedAvatar {
 }
 export interface Collection {
   avatarId:string;
+  outfit?:Outfit;
   avatars:SavedAvatar[];
   pet:PetConfig;
 }
@@ -56,8 +58,9 @@ export function parseCollection(value:unknown):Collection {
   const style=petStyles.find(id=>id===saved.pet?.style)??'classic';
   return {
     avatarId:typeof saved.avatarId==='string'?saved.avatarId:'',
+    outfit:clothes.find(item=>item.top===saved.outfit)?.top,
     avatars,
-    pet:{kind:kind==='dog'||kind==='none'?kind:'cat',name:shortName(saved.pet?.name,'Miga'),style}
+    pet:{kind:kind==='dog'||kind==='none'?kind:pets.find(item=>item.kind===kind)?.kind??'cat',name:shortName(saved.pet?.name,'Miga'),style}
   };
 }
 
