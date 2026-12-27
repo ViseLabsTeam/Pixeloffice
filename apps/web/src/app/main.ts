@@ -1,5 +1,7 @@
 import '../ui/styles.css';
 import { Wardrobe } from '../ui/wardrobe';
+import { Wallet } from '../engine/progress';
+import { Shop } from '../ui/shop';
 import { models } from '../avatar/art';
 import { LiveRoom } from '../engine/live-room';
 import { Work } from '../ui/work';
@@ -27,6 +29,14 @@ const hint = element('hint');
 const controller = new AbortController();
 const cache = new AssetCache(demoMap);
 const renderer = new Renderer(canvas,demoMap,cache);
+const wallet=new Wallet(controller.signal);
+function applyFurniture(){
+  const next=wallet.state.furniture;
+  if(renderer.furniture.sofa===next.sofa&&renderer.furniture['coffee-table']===next['coffee-table'])return;
+  renderer.furniture={...next};
+  wake();
+}
+wallet.addEventListener('change',applyFurniture,{signal:controller.signal});
 const audio = new AudioMixer();
 const screenShare = new ScreenShare();
 const openPanels = new Set<string>();
@@ -101,6 +111,7 @@ canvas.addEventListener('pointermove',event=>{
 const input = new Input(canvas,wake,action,{
   r: () => { void resetWorld(); },
   p: () => wardrobe.openPet(),
+  b: () => shop.open(),
   t: () => work.open(),
   c: () => { void localMedia.toggle('camera'); },
   m: () => { void localMedia.toggle('microphone'); },
@@ -175,12 +186,14 @@ const wardrobe = new Wardrobe(demoMap,{
     wake();
   },
   blocked: blocked=>blockControls('pet',blocked)
-},controller.signal);
+},controller.signal,wallet);
+applyFurniture();
+const shop=new Shop(wallet,wardrobe,audio,cache,on=>blockControls('shop',on),controller.signal);
 const menu = new OfficeMenu(audio,localMedia,{
-  enter:shared=>work.enter(shared),
+  enter:shared=>{shop.enter(true);work.enter(shared);},
   nameChanged: name => { world.displayName = name; canvas.dataset.playerName = name;live.setProfile(); },
   blocked: blocked => blockControls('menu',blocked),
-  leave: () => { work.exit();board.reset();screenShare.stop();void resetWorld(); },
+  leave: () => { shop.enter(false);work.exit();board.reset();screenShare.stop();void resetWorld(); },
   present: () => board.open('screen')
 });
 menu.start();

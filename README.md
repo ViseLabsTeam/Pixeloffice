@@ -10,6 +10,24 @@ Podés explorar la oficina de pixel art a solas o crear una [sala temporal para 
 
 En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. Probá los estilos **Clásico**, **Gala**, **Nieve**, **Flor** y **Corona** y pulsá **Guardar**. Dentro de la oficina, tocá a tu mascota o pulsá **P** para cambiarle el estilo, [acariciarla](capturas/caricia.png), jugar o darle un premio.
 
+## Personalizar la oficina
+
+Entrá a la oficina y abrí **Tienda** o pulsá **B**. Ganás una moneda por cada cinco minutos con la oficina visible (12 por hora), a solas o en equipo. El tiempo se acumula entre visitas. El inicio y las pestañas ocultas no suman tiempo. Abrir varias ventanas no multiplica la recompensa.
+
+Elegí un artículo para ver cómo queda, pulsá **Comprar** y después **Usar** o **Reproducir**. **Mis compras** filtra la categoría actual por artículos desbloqueados. Podés volver a usarlos sin pagar otra vez.
+
+| Artículos | Monedas por artículo | Dónde usarlos |
+|---|---:|---|
+| Mesas de centro y sillones | 1 y 2 | Combiná las familias moderna, rústica, medieval, futurista y ciberpunk en el rincón del café. **Quitar** restaura el mueble original. |
+| Campera retro y túnica del bosque | 2 y 3 | Usalas sobre tu avatar o editá los colores en **Personalizar avatar → Ropa**. |
+| Conejo y panda | 3 y 4 | Elegí un estilo y un nombre en **Mascota**. |
+| Lluvia de neón | 4 | Ajustá la reproducción en **Configuración → Música**. |
+| Skins Luna y Volt | 5 | Elegilas en **Perfil** o en la entrada. Sus accesorios aparecen en el editor. |
+
+El navegador guarda el tiempo y las compras en este perfil y dirección. Si borrás los datos del sitio, perdés el progreso. Las monedas solo sirven dentro de la app. En una sala, el equipo ve tu avatar y su ropa. La decoración, la mascota y la música son personales.
+
+El estudio conserva su distribución. Para una etapa posterior queda elegir entre oficinas predeterminadas, incluido el estudio actual, o armar una desde cero con los muebles desbloqueados.
+
 ## Trabajar con otras personas
 
 1. Elegí **Crear sala con equipo** y **Copiar invitación**. Para probar en una misma máquina, abrí el enlace en otra pestaña y elegí **Unirme a la sala**. Un enlace de localhost o 127.0.0.1 solo funciona en esa computadora. Para usar varios dispositivos todos necesitan acceso al mismo servidor.
@@ -28,7 +46,7 @@ Quien tenga el enlace puede entrar y ver el contenido mientras haya plazas. La s
 
 Las llamadas y presentaciones usan WebRTC entre navegadores. Compartí la invitación con gente de confianza. La conexión directa puede revelar tu dirección IP a los participantes conectados. Algunas redes requieren un servidor TURN. [Transporte, límites y pruebas](docs/llamadas.md).
 
-Cuentas, equipos persistentes, horarios, OAuth/APIs de Google, editor de mapas y tienda están fuera del alcance. Ver [inventario y faltantes de arte](docs/assets.md).
+Cuentas, equipos persistentes, horarios y OAuth/APIs de Google quedan fuera del alcance. Ver [inventario y faltantes de arte](docs/assets.md).
 
 ## Planificar historias en la sala de reuniones
 

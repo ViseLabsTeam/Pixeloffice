@@ -94,6 +94,7 @@ export class OfficeMenu {
     click('music-play',()=>{if(audio.musicPlaying||audio.musicLoading)audio.pauseMusic();else void audio.playMusic();});
     click('music-stop',()=>audio.stopMusic());
     click('music-cozy',()=>audio.selectTrack('cozy'));
+    click('music-rain',()=>audio.selectTrack('rain'));
     click('music-ambient',()=>audio.selectTrack('ambient'));
     const file=element<HTMLInputElement>('music-file');
     click('music-file-button',()=>file.click());
@@ -163,12 +164,13 @@ export class OfficeMenu {
   }
   private renderAudio(){
     const {musicKind,musicPlaying,musicLoading}=this.audio;
-    const style={cozy:'Café cozy',ambient:'Ambiente 8 bit',file:'Archivo local'}[musicKind];
+    const style={cozy:'Café cozy',ambient:'Ambiente 8 bit',rain:'Lo-fi',file:'Archivo local'}[musicKind];
     const state=musicLoading?'Cargando…':musicPlaying?'Reproduciendo':'En pausa';
     element('music-title').textContent=this.audio.musicTitle;
     element('music-state').textContent=`${style} · ${state}`;
     element('music-play').textContent=musicPlaying||musicLoading?'Pausar':'Reproducir';
     element('music-cozy').setAttribute('aria-pressed',String(musicKind==='cozy'));
+    element('music-rain').setAttribute('aria-pressed',String(musicKind==='rain'));
     element('music-ambient').setAttribute('aria-pressed',String(musicKind==='ambient'));
     element('music-bars').dataset.playing=String(this.audio.musicPlaying);
     element('music-error').textContent=this.audio.musicError;

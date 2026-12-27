@@ -1,5 +1,7 @@
 const clamp=(value:number,max=100)=>Math.max(0,Math.min(max,Number.isFinite(value)?value:0));
 const cozyUrl='/assets/music/cafe-junto-al-tren.mp3';
+const rainUrl='/assets/music/lluvia-de-neon.mp3';
+type Track='cozy'|'ambient'|'rain'|File;
 
 export class AudioMixer extends EventTarget {
   private context:AudioContext|undefined;
@@ -18,7 +20,7 @@ export class AudioMixer extends EventTarget {
   private fileSource:MediaElementAudioSourceNode|undefined;
   private readonly fileAudio=new Audio();
   private fileUrl:string|undefined;
-  private track:'cozy'|'ambient'|File='cozy';
+  private track:Track='cozy';
   private playRequest=0;
   private destroyed=false;
   microphoneVolume=100;
@@ -35,7 +37,7 @@ export class AudioMixer extends EventTarget {
     this.fileAudio.onended=()=>{if(this.fileAudio.ended){this.musicPlaying=false;this.changed();}};
     this.fileAudio.onerror=()=>{
       if(!this.fileAudio.error||this.musicKind==='ambient')return;
-      this.musicError=this.track==='cozy'
+      this.musicError=typeof this.track==='string'
         ?'No se pudo cargar la música. Volvé a intentar o elegí Ambiente 8 bit.'
         :'No se pudo reproducir este archivo. Probá con MP3, WAV u OGG.';
       this.pauseMusic();
@@ -45,6 +47,7 @@ export class AudioMixer extends EventTarget {
   get musicKind(){return typeof this.track==='string'?this.track:'file';}
   get musicTitle(){
     if(typeof this.track!=='string')return this.track.name;
+    if(this.track==='rain')return 'Lluvia de neón';
     return this.track==='cozy'?'Café junto al tren':'Tarde de píxeles';
   }
   get participantCount(){return this.voices.size;}
@@ -150,7 +153,7 @@ export class AudioMixer extends EventTarget {
     }
     this.ambient=buffer;return buffer;
   }
-  selectTrack(track:'cozy'|'ambient'|File){
+  selectTrack(track:Track){
     if(typeof track!=='string'&&!track.type.startsWith('audio/')&&!/\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(track.name))throw new Error('Elegí un archivo de audio: MP3, WAV, OGG o M4A.');
     if(track===this.track)return;
     this.stopMusic();
@@ -169,6 +172,7 @@ export class AudioMixer extends EventTarget {
         // Defer the download until playback and keep the same source when resuming.
         if(!this.fileAudio.src||this.fileAudio.error){
           if(this.track==='cozy')this.fileAudio.src=cozyUrl;
+          else if(this.track==='rain')this.fileAudio.src=rainUrl;
           else {
             this.fileUrl??=URL.createObjectURL(this.track);
             this.fileAudio.src=this.fileUrl;

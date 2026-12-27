@@ -226,6 +226,28 @@ export function paintAvatar(look:Appearance, paint:Paint, portraitOnly=false) {
       }
       if(side)sleeve(9-step*3,20,false);
     }
+    if(look.top==='varsity'){
+      if(side){
+        stamp(9-step*3,21,['www','wvw','wvw','wvw','ggg']);
+      }else{
+        for(const x of [5,17]){
+          const y=20+(x===5?step:-step);
+          stamp(x,y,['ww','vw','ww','ww','gg','mm']);
+        }
+        box(7,25,10,1,white);
+        if(back)stamp(9,20,['gg..gg','gg..gg','.gggg.','..gg..']);
+        else stamp(9,20,['..vw..','..gwgg','..vwgg','..gw..','..vw..']);
+      }
+    }
+    if(look.top==='tunic'){
+      if(!side){
+        stamp(7,19,back?['gwwwwwwwwg','mgwwwwwwgm','mmgwwwwgmm','kmmggggmmk','jkkmmmmkkj']:
+          ['ggmmttmmgg','wmggmmggmw','mwmmggmmwm','mmwmggmwmm','mmmwggwmmm']);
+        stamp(6,24,['kkkkkkkkkkkk','jjjjjggjjjjj','kmmmkmmkmmmk','jkkkmmmmkkkj']);
+      }else{
+        box(7,24,9,2,j);box(8,26,8,2,m);box(9-step*3,23,3,2,gold);
+      }
+    }
     if(hoodie && !back && !side) {
       box(9,22,1,2,gold);box(14,22,1,2,gold);
     }
@@ -299,6 +321,17 @@ export function paintAvatar(look:Appearance, paint:Paint, portraitOnly=false) {
     for(const x of side?[9]:[4,19]){
       if(look.ears==='studs')box(x,15,1,2,look.earColor);
       if(look.ears==='hoops')stamp(x-1,15,['.A.','A.A','A.A','.A.']);
+    }
+    if(look.ears==='crown'){
+      stamp(side?7:5,1,['......##......','.#...#AA#...#.','#A#.#AWWA#.#A#','#AA#AWHHWA#AA#','.DAAAWHHWAAAD.','.DDDAAWWAADDD.','..##########..']);
+      for(const x of side?[9]:[4,19])stamp(x-1,14,['.A.','AWA','.D.']);
+    }
+    if(look.ears==='visor'){
+      if(side){
+        stamp(8,10,['.###.........','#DAD#########','#AAA#AAAAWHA#','#DAD#DDDDAAA#','.############']);
+      }else if(back){
+        box(3,11,18,3,ink);box(3,12,18,1,look.earColor);
+      }else stamp(3,11,['.################.','#DAAAAAA##AAAAAAD#','#DAWWHAAAAAAAAAWD#','#DDDDDDD##DDDDDDD#','..######..######..']);
     }
     if(look.ears==='phones') {
       if(side) {

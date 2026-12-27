@@ -46,7 +46,8 @@ export class AvatarEditor {
   private timer=0;
   private current=0;
 
-  constructor(save:(look:Appearance,name:string,copy:boolean)=>void,remove:()=>void,signal:AbortSignal) {
+  constructor(save:(look:Appearance,name:string,copy:boolean)=>void,remove:()=>void,signal:AbortSignal,
+    private allowed:(part:Part,style:string)=>boolean) {
     const click=(id:string,fn:()=>void)=>this.dialog.querySelector('#'+id)!.addEventListener('click',fn,{signal});
     for (const [index,section] of sections.entries()){
       const tab=button(section.name);
@@ -69,7 +70,7 @@ export class AvatarEditor {
     });
     click('editor-reset',()=>{this.name.value=this.originalName;this.draft={...this.start};this.show(this.current);});
     click('editor-random',()=>{
-      for(const key of parts)this.choose(key,pick(Object.keys(styles[key])));
+      for(const key of parts)this.choose(key,pick(Object.keys(styles[key]).filter(id=>this.allowed(key,id))));
       for(const key of dyes)this.draft[key]=pick(palette(key));
       this.show(this.current);
     });
@@ -128,7 +129,7 @@ export class AvatarEditor {
     const heading=document.createElement('span');
     heading.textContent=headings[part];
     group.append(heading);
-    const options=Object.entries(styles[part]);
+    const options=Object.entries(styles[part]).filter(([id])=>this.allowed(part,id));
     if(part==='bottom'||part==='shoes'){
       const select=document.createElement('select');
       select.setAttribute('aria-label',headings[part]);

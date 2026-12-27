@@ -3,8 +3,8 @@ export const styles = {
   eyes: { bright:'Brillo', classic:'Clásicos', almond:'Almendrados', happy:'Felices' },
   mouth: { calm:'Seria', smile:'Sonrisa', grin:'Risa', tiny:'Pequeña' },
   glasses: { none:'Sin lentes', square:'Cuadrados', round:'Redondos', sun:'De sol' },
-  ears: { none:'Sin extras', studs:'Aros', phones:'Auriculares', hoops:'Argollas' },
-  top: { suit:'Traje', blazer:'Saco', hoodie:'Buzo', stripe:'Rayas', shirt:'Camisa' },
+  ears: { none:'Sin extras', studs:'Aros', phones:'Auriculares', hoops:'Argollas', crown:'Diadema', visor:'Visor' },
+  top: { suit:'Traje', blazer:'Saco', hoodie:'Buzo', stripe:'Rayas', shirt:'Camisa', varsity:'Campera', tunic:'Túnica' },
   bottom: { pants:'Pantalón', skirt:'Pollera', jeans:'Jeans' },
   shoes: { formal:'Zapatos', casual:'Zapatillas' }
 } as const;

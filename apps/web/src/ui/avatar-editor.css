@@ -67,6 +67,7 @@
 .pieces canvas { width: 72px; height: 60px; image-rendering: pixelated; }
 .pieces-hair { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
 .pieces-hair canvas { width: 96px; height: 80px; }
+.pieces-top,.pieces-ears { flex-wrap: wrap; }
 .pieces-top canvas { width: 54px; height: 48px; }
 .pieces-eyes canvas,.pieces-mouth canvas { width: 80px; height: 50px; }
 .color-options { gap: 8px; border-top: 2px solid #33525b; padding-top: 15px; }

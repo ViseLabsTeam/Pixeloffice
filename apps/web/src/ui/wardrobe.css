@@ -29,9 +29,9 @@
 }
 #pet-picture canvas { display: block; width: 144px; height: 132px; image-rendering: pixelated; }
 .pet-controls { display: grid; gap: 14px; padding: 16px; }
-#pet-choices,#pet-reactions { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
+#pet-choices,#pet-reactions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
 #pet-choices button,#pet-reactions button { padding: 6px 2px; font-size: 11px; }
-#pet-choices button { display: flex; align-items: center; justify-content: center; gap: 4px; }
+#pet-choices button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
 #pet-styles { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; margin-top: 6px; }
 #pet-styles button { display: grid; justify-items: center; gap: 4px; padding: 6px 0; font-size: 11px; }
 #pet-styles canvas { width: 48px; height: 44px; image-rendering: pixelated; }
