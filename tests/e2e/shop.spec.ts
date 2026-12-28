@@ -40,11 +40,11 @@ test('combina muebles con el estudio, conserva el saldo y recupera el original',
   const before=await signature();
   await page.locator('#shop-open').click();
   const dialog=page.locator('#shop');
-  await expect(dialog.locator('[data-item]')).toHaveCount(10);
+  await expect(dialog.locator('[data-item]')).toHaveCount(100);
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await page.screenshot({path:'test-results/shop-'+info.project.name+'.png',scale:'css'});
   await page.locator('#shop-family').selectOption('cyber');
-  await expect(dialog.locator('[data-item]')).toHaveCount(2);
+  await expect(dialog.locator('[data-item]')).toHaveCount(20);
   const use=page.locator('#item-use');
   await use.click();
   await expect(page.locator('#shop-balance')).toHaveText('0');
@@ -115,4 +115,64 @@ test('dos pestañas no pueden gastar la misma moneda',async({page,context})=>{
     await expect(tab.locator('#shop-items button')).toHaveCount(1);
   }
   expect(await page.locator('#item-name').textContent()).toBe(await next.locator('#item-name').textContent());
+});
+
+test('filtra piezas animadas, combina familias y respeta movimiento reducido',async({page})=>{
+  await start(page,6);
+  await page.locator('#shop-open').click();
+  await page.locator('#shop-motion').click();
+  await expect(page.locator('[data-motion]')).toHaveCount(25);
+  await page.locator('#shop-family').selectOption('medieval');
+  await expect(page.locator('[data-item]')).toHaveCount(5);
+  await page.locator('[data-item="clock-medieval"]').click();
+  await expect(page.locator('#item-name')).toHaveText('Reloj de péndulo');
+  const preview=()=>page.locator('#shop-scene').evaluate(el=>(el as HTMLCanvasElement).toDataURL());
+  const first=await preview();
+  await expect.poll(preview).not.toEqual(first);
+  const use=page.locator('#item-use');
+  await use.click();
+  await expect(use).toHaveText('Usar');
+  await use.click();
+  await expect(use).toHaveText('Quitar');
+  await page.locator('#shop-family').selectOption('');
+  await page.locator('#shop-piece').selectOption('aquarium');
+  await expect(page.locator('[data-item]')).toHaveCount(5);
+  await page.locator('[data-item="aquarium-cyber"]').click();
+  await use.click();
+  await expect(use).toHaveText('Usar');
+  await use.click();
+  await expect(use).toHaveText('Quitar');
+  await page.locator('#shop-close').click();
+  const water=()=>sceneSignature(page,{x:212,y:328,width:124,height:56});
+  const fish=await water();
+  await expect.poll(water).not.toBe(fish);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.reload();
+  await enterOffice(page);
+  await expect(page.locator('#coin-count')).toHaveText('0');
+  const quiet=await water();
+  await page.waitForTimeout(480);
+  expect(await water()).toBe(quiet);
+  await page.locator('#shop-open').click();
+  await page.locator('#shop-owned').click();
+  await expect(page.locator('[data-item]')).toHaveCount(2);
+  await expect(page.locator('[data-item="aquarium-cyber"]')).toContainText('En uso');
+  await expect(page.locator('[data-item="clock-medieval"]')).toContainText('En uso');
+});
+
+test('el café sale por intervalos y los relojes responden al tiempo real en la vista previa',async({page})=>{
+  await start(page,0);
+  await page.locator('#shop-open').click();
+  const scene=page.locator('#shop-scene');
+  const snapshot=()=>scene.evaluate(node=>(node as HTMLCanvasElement).toDataURL());
+  for(const [piece,offset] of [['coffee-modern',6000],['clock-rustic',4000],['clock-future',60000],
+    ['lava-cyber',1800],['fan-modern',220]] as const){
+    // Use the same wall time for the first frame on every device.
+    const now=Date.UTC(2026,0,1,12,0,1);
+    await page.clock.setFixedTime(now);
+    await page.locator('[data-item="'+piece+'"]').click();
+    const initial=await snapshot();
+    await page.clock.setFixedTime(now+offset);
+    await expect.poll(snapshot).not.toBe(initial);
+  }
 });

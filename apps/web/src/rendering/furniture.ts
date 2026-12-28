@@ -1,6 +1,6 @@
 import { type Piece, type Family, furnitureId } from '../engine/catalog';
 
-const palettes = {
+export const palettes = {
   // Frame, shade, upholstery, highlight, trim, motif.
   modern:   ['#485675','#7791a7','#bcced2','#fff3de','#925d53','#f99970'],
   rustic:   ['#653845','#80513e','#bd7345','#efa85c','#ffcf82','#79ab68'],
@@ -12,7 +12,7 @@ const sprites=new Map<string,HTMLCanvasElement>();
 
 // Same source rectangles as the studio. The renderer keeps the original feet,
 // depth rules and colliders, even when two people choose different furniture.
-export function furnitureSprite(piece:Piece,family:Family){
+export function furnitureSprite(piece:Extract<Piece,'sofa'|'coffee-table'>,family:Family){
   const id=furnitureId(piece,family);
   const cached=sprites.get(id);
   if(cached)return cached;

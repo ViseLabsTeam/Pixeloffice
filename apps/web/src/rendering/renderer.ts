@@ -1,6 +1,6 @@
 import { petFeet } from '../engine/companion';
 import { drawPet } from './pet';
-import { furnitureSprite } from './furniture';
+import { Studio } from './studio';
 import type { Furniture } from '../engine/catalog';
 import { avatarCanvas } from '../avatar/atlas';
 import { directions, frameWidth, frameHeight } from '../avatar/art';
@@ -17,7 +17,14 @@ export class Renderer {
   private animationDirection: Direction | undefined;
   private animationTime=0;
   customAtlas?: HTMLCanvasElement;
-  furniture:Furniture={};
+  private studio:Studio;
+  private decorTime=0;
+  get furniture(){return this.studio.selected;}
+  set furniture(next:Furniture){
+    const prev=this.studio.selected;
+    if(prev.floor!==next.floor||prev.walls!==next.walls||prev.rugs!==next.rugs)this.sceneId='';
+    this.studio=new Studio(this.cache,{...next});
+  }
   peers:Member[]=[];
   sharing=false;
   private sheets=new Map<string,{signature:string;canvas:HTMLCanvasElement}>();
@@ -68,13 +75,13 @@ export class Renderer {
   }
   private trainEpoch: number | undefined;
   constructor(private readonly canvas:HTMLCanvasElement,private readonly map:MapBundle,private readonly cache:AssetCache){
+    this.studio=new Studio(cache,{});
     const context=canvas.getContext('2d');
     if(!context)throw new Error('El navegador no permite dibujar la oficina.');
     this.context=context;
   }
   private prepareFloor(scene:Scene){
     this.sceneId=scene.sceneId;
-    this.trainEpoch=undefined;
     this.floor.width=scene.logicalSize.width;this.floor.height=scene.logicalSize.height;
     const context=this.floor.getContext('2d');
     if(!context)throw new Error('No se pudo preparar la oficina');
@@ -83,7 +90,7 @@ export class Renderer {
     const source=asset.sourceRect;
     context.fillStyle=scene.background.color;
     context.fillRect(0,0,this.floor.width,this.floor.height);
-    context.drawImage(this.cache.get(asset.assetId),source.x,source.y,source.width,source.height,0,0,this.floor.width,this.floor.height);
+    context.drawImage(this.studio.sprite(asset.assetId),source.x,source.y,source.width,source.height,0,0,this.floor.width,this.floor.height);
   }
   private drawTrain(scene:Scene):number|null{
     if(!scene.windows.length)return null;
@@ -147,13 +154,9 @@ export class Renderer {
     const asset=assetById(this.map,object.assetId),source=asset.sourceRect;
     const area=spriteRect(this.map,asset.assetId,object.position);
     const id=asset.assetId;
-    let sprite:CanvasImageSource=this.cache.get(id);
-    if(id==='sofa'||id==='coffee-table'){
-      const family=this.furniture[id];
-      if(family)sprite=furnitureSprite(id,family);
-    }
-    this.context.drawImage(sprite,source.x,source.y,source.width,source.height,
-      Math.round(area.x),Math.round(area.y),area.width,area.height);
+    const x=Math.round(area.x),y=Math.round(area.y);
+    this.context.drawImage(this.studio.sprite(id),source.x,source.y,source.width,source.height,x,y,area.width,area.height);
+    this.studio.drawExtras(this.context,id,x,y,asset.worldScale,this.decorTime,this.reducedMotion.matches);
   }
   private drawDebugGeometry(scene:Scene,world:LocalWorld){
     if(!this.debugColliders)return;
@@ -230,7 +233,8 @@ export class Renderer {
     this.canvas.dataset.worldScale=String(scale);
     context.setTransform(scale,0,0,scale,-cameraX*scale,-cameraY*scale);
     context.drawImage(this.floor,0,0);
-    const nextTrainFrameMs=this.drawTrain(scene);
+    this.decorTime=Date.now();
+    const nextFrameMs=Math.min(this.drawTrain(scene)??Infinity,this.studio.delay(this.decorTime,this.reducedMotion.matches));
     this.drawBoard(scene,world.boardDirty);
     const objects=[...scene.objects].sort((a,b)=>assetById(this.map,a.assetId).renderOrder-assetById(this.map,b.assetId).renderOrder || a.position.y-b.position.y);
     const pet=world.companion;
@@ -283,8 +287,8 @@ export class Renderer {
     for(const {peer,feet,seat} of peers)this.tag(peer.name,tagPosition(feet,seat));
     if(this.sharing)this.tag(world.displayName+' · vos',tagPosition(feet,seat),true);
     this.drawDebugGeometry(scene,world);
-    if(!this.reducedMotion.matches&&(seat||peers.some(p=>p.seat)))return Math.min(nextTrainFrameMs??180,180);
-    return nextTrainFrameMs;
+    if(!this.reducedMotion.matches&&(seat||peers.some(p=>p.seat)))return Math.min(nextFrameMs,180);
+    return nextFrameMs;
   }
   destroy(){this.floor.width=0;this.floor.height=0;this.canvas.width=0;this.canvas.height=0;}
 }

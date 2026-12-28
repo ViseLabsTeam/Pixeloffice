@@ -41,7 +41,12 @@
         </section>
         <section class="shop-catalog" aria-label="Catálogo">
           <div class="shop-tools">
-            <select id="shop-family" aria-label="Familia de muebles"><option value="">Todas las familias</option></select>
+            <select id="shop-family" aria-label="Familia de muebles"><option value="">Familias · Todas</option></select>
+            <select id="shop-piece" aria-label="Tipo de mueble"><option value="">Todos los tipos</option></select>
+          </div>
+          <div class="shop-tools">
+            <span id="shop-total"></span>
+            <button id="shop-motion" class="pixel-button" type="button" aria-pressed="false">Animados</button>
             <button id="shop-owned" class="pixel-button" type="button" aria-pressed="false">Mis compras</button>
           </div>
           <div id="shop-items"></div>

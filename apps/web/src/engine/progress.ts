@@ -17,8 +17,12 @@ export function parseProgress(value:unknown):Progress {
   const saved=(value??{}) as Partial<Progress>;
   const state:Progress={usedMs:whole(saved.usedMs),through:whole(saved.through),owned:[],furniture:{},rain:false};
   if(Array.isArray(saved.owned)){
+    const owned=new Set(saved.owned);
+    let available=Math.floor(state.usedMs/coinMs);
     for(const item of catalog){
-      if(!saved.owned.includes(item.id)||!buy(state,item.id))continue;
+      if(!owned.has(item.id)||item.price>available)continue;
+      available-=item.price;
+      state.owned.push(item.id);
       if(item.category==='furniture'&&saved.furniture?.[item.piece]===item.family)
         state.furniture[item.piece]=item.family;
     }

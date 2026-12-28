@@ -1,6 +1,7 @@
 import '../ui/styles.css';
 import { Wardrobe } from '../ui/wardrobe';
 import { Wallet } from '../engine/progress';
+import { pieceIds } from '../engine/catalog';
 import { Shop } from '../ui/shop';
 import { models } from '../avatar/art';
 import { LiveRoom } from '../engine/live-room';
@@ -32,8 +33,8 @@ const renderer = new Renderer(canvas,demoMap,cache);
 const wallet=new Wallet(controller.signal);
 function applyFurniture(){
   const next=wallet.state.furniture;
-  if(renderer.furniture.sofa===next.sofa&&renderer.furniture['coffee-table']===next['coffee-table'])return;
-  renderer.furniture={...next};
+  if(pieceIds.every(piece=>renderer.furniture[piece]===next[piece]))return;
+  renderer.furniture=next;
   wake();
 }
 wallet.addEventListener('change',applyFurniture,{signal:controller.signal});
@@ -213,12 +214,12 @@ function tick(time: number) {
   world.step(vector,seconds);
   live.step(vector,seconds);
   if (!openPanels.size && menu.entered) void transition();
-  const nextTrainFrameMs = renderer.draw(world,seconds);
+  const nextFrameMs = renderer.draw(world,seconds);
   updateInterface();
   if (vector.x || vector.y || world.companion?.walking || world.companion?.action || (world.desk&&world.sittingTime<0.5)) wake();
   else {
     lastTime = 0;
-    const delay=world.companion?Math.min(420,nextTrainFrameMs??420):nextTrainFrameMs;
+    const delay=world.companion?Math.min(420,nextFrameMs??420):nextFrameMs;
     if (delay!==null) trainTimer=window.setTimeout(wake,Math.max(1,Math.ceil(delay)));
   }
 }
@@ -239,6 +240,7 @@ async function resetWorld() {
   finally { if (!disposed) { ready = true; menu.setReady(true); wake(); } }
 }
 const resize = new ResizeObserver(wake); resize.observe(canvas);
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',wake,{signal:controller.signal});
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) { cancelAnimationFrame(frame); clearTimeout(trainTimer); frame = 0; trainTimer = 0; input.reset(); lastTime = 0; }
   else wake();

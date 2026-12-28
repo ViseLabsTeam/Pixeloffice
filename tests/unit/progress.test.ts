@@ -39,8 +39,9 @@ describe('progreso de la oficina',()=>{
   });
   it('permite combinar familias y volver a la oficina original sin perder compras',()=>{
     expect(new Set(catalog.map(item=>item.id)).size).toBe(catalog.length);
-    const state=parseProgress({usedMs:coinMs*100});
+    const state=parseProgress({usedMs:coinMs*catalog.reduce((sum,item)=>sum+item.price,0)});
     for(const item of catalog)expect(buy(state,item.id)).toBe(true);
+    expect(balance(state)).toBe(0);
     const before=balance(state);
     for(const family of familyIds){
       for(const piece of ['sofa','coffee-table'] as const){
