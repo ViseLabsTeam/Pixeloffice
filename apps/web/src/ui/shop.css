@@ -42,10 +42,14 @@
 #shop #item-note {padding:0 12px 12px;min-height:46px;font-size:12px;color:#c1d2ca;}
 .shop-catalog {display:flex;flex-direction:column;gap:10px;}
 .shop-tools {gap:6px;}
-#shop-family {flex:1;min-width:0;min-height:42px;padding:6px;background:var(--ink);color:var(--cream);
+.shop-tools:has(#shop-family[hidden]) {display:none;}
+.shop-tools select {flex:1;min-width:0;min-height:40px;padding:6px;background:var(--ink);color:var(--cream);
   border:2px solid #52747b;font:inherit;font-size:12px;}
-#shop-owned {margin-left:auto;}
-#shop-owned[aria-pressed=true] {color:var(--mint);border-color:var(--mint);}
+#shop-total {margin-right:auto;font-size:11px;color:var(--muted);}
+.shop-tools button {min-height:36px;font-size:11px;padding:6px 9px;}
+.shop-tools button[aria-pressed=true] {color:var(--mint);border-color:var(--mint);}
+#shop-motion::before,#shop-items [data-motion]::before {content:'▶';color:var(--mint);margin-right:5px;}
+#shop-items [data-motion]::before {position:absolute;left:8px;top:6px;font-size:10px;}
 #shop-items {
   flex:1 1 0;height:0;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:9px;align-content:start;padding:2px 8px 4px 2px;color:#bdd0c8;font-size:12px;
@@ -83,12 +87,14 @@
   #item-name {font-size:14px;}
   #item-use {font-size:11px;padding:6px;}
   #shop #item-note {grid-column:1/-1;font-size:11px;padding:6px 9px;min-height:42px;}
-  #shop-items {height:clamp(148px,100dvh - 334px - 36vw,352px);flex:auto;gap:6px;padding-right:2px;}
+  .shop-catalog {gap:6px;}
+  .shop-tools select {font-size:11px;padding:4px;}
+  #shop-items {height:clamp(124px,100dvh - 378px - 36vw,352px);flex:auto;gap:6px;padding-right:2px;}
   #shop-items button {grid-template-rows:56px auto auto;font-size:11px;padding:4px;}
   #shop-items span {font-size:10px;}
   #shop footer {flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;font-size:10px;}
 }
 @media(max-width:380px){
   #work-open svg {display:none;}
-  #shop-family,#shop-owned {font-size:11px;padding:4px;}
+  #shop-total,.shop-tools select,.shop-tools button {font-size:10px;padding:4px;}
 }

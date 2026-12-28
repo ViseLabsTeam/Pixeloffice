@@ -1,5 +1,5 @@
 import './shop.css';
-import { categories,catalog,families,familyIds,type Item,type Category } from '../engine/catalog';
+import { animated,categories,catalog,families,familyIds,pieces,pieceIds,type Item,type Category } from '../engine/catalog';
 import { balance,buy,coinMs,furnish,type Wallet } from '../engine/progress';
 import { preview,thumbnail } from '../rendering/shop-preview';
 import type { AssetCache } from '../rendering/assets';
@@ -14,6 +14,11 @@ const label=(item:Item)=>item.category==='furniture'?families[item.family]:categ
 export class Shop {
   private dialog=el<HTMLDialogElement>('shop');
   private filter=el<HTMLSelectElement>('shop-family');
+  private piece=el<HTMLSelectElement>('shop-piece');
+  private motionOnly=false;
+  private previewTimer=0;
+  private thumbnails=new Map<string,HTMLCanvasElement>();
+  private reduced=matchMedia('(prefers-reduced-motion: reduce)');
   private button=el<HTMLButtonElement>('item-use');
   private category:Category='furniture';
   private ownedOnly=false;
@@ -24,6 +29,7 @@ export class Shop {
     private cache:AssetCache,private block:(open:boolean)=>void,signal:AbortSignal){
     const options={signal};
     for(const family of familyIds)this.filter.add(new Option(families[family],family));
+    for(const id of pieceIds)this.piece.add(new Option(pieces[id].label,id));
     for(const key of Object.keys(categories) as Category[]){
       const category=document.createElement('button');
       category.type='button';category.textContent=categories[key];category.dataset.category=key;
@@ -34,15 +40,30 @@ export class Shop {
       el('shop-categories').append(category);
     }
     this.filter.addEventListener('change',()=>this.list(),options);
+    this.piece.addEventListener('change',()=>{
+      if(this.piece.value)this.motionOnly=false;
+      this.list();
+    },options);
+    el('shop-motion').addEventListener('click',()=>{
+      this.motionOnly=!this.motionOnly;
+      this.piece.value='';
+      this.list();
+    },options);
     el('shop-owned').addEventListener('click',()=>{
       this.ownedOnly=!this.ownedOnly;
       this.list(this.selection);
     },options);
     el('shop-open').addEventListener('click',()=>this.open(),options);
     el('shop-close').addEventListener('click',()=>this.dialog.close(),options);
-    this.dialog.addEventListener('close',()=>this.block(false),options);
+    this.dialog.addEventListener('close',()=>{clearTimeout(this.previewTimer);this.block(false);},options);
+    const resume=()=>{
+      clearTimeout(this.previewTimer);
+      if(this.dialog.open&&!document.hidden)this.select(this.selection);
+    };
+    document.addEventListener('visibilitychange',resume,options);
+    this.reduced.addEventListener('change',resume,options);
     this.button.addEventListener('click',()=>void this.use(),options);
-    signal.addEventListener('abort',()=>this.dialog.close(),{once:true});
+    signal.addEventListener('abort',()=>{clearTimeout(this.previewTimer);this.dialog.close();},{once:true});
     if(wallet.state.rain)audio.selectTrack('rain');
     let rain=wallet.state.rain;
     audio.addEventListener('change',()=>{
@@ -99,13 +120,18 @@ export class Shop {
     const grid=el('shop-items');
     const scroll=preferred?grid.scrollTop:0;
     const focused=document.activeElement instanceof HTMLElement?document.activeElement.dataset.item:undefined;
-    this.filter.hidden=this.category!=='furniture';
+    this.filter.hidden=this.piece.hidden=el('shop-motion').hidden=this.category!=='furniture';
+    el('shop-motion').setAttribute('aria-pressed',String(this.motionOnly));
     for(const button of this.dialog.querySelectorAll<HTMLButtonElement>('[data-category]'))
       button.setAttribute('aria-pressed',String(button.dataset.category===this.category));
     el('shop-owned').setAttribute('aria-pressed',String(this.ownedOnly));
     const visibleItems=catalog.filter(item=>item.category===this.category&&
-      (item.category!=='furniture'||!this.filter.value||item.family===this.filter.value)&&
+      (item.category!=='furniture'||(
+        (!this.filter.value||item.family===this.filter.value)&&
+        (!this.piece.value||item.piece===this.piece.value)&&
+        (!this.motionOnly||animated(item.piece))))&&
       (!this.ownedOnly||this.wallet.state.owned.includes(item.id)));
+    el('shop-total').textContent=visibleItems.length===1?'1 artículo':visibleItems.length+' artículos';
     grid.replaceChildren();
     for(const item of visibleItems){
       const button=document.createElement('button');
@@ -116,7 +142,9 @@ export class Shop {
       const owned=this.wallet.state.owned.includes(item.id);
       info.textContent=(item.category==='furniture'?label(item)+' · ':'')+
         (this.active(item)?'En uso':owned?'Comprado':coins(item.price));
-      const image=thumbnail(item,this.wardrobe.pet.style,garment=>this.wardrobe.preview(garment));
+      if(item.category==='furniture'&&animated(item.piece))button.dataset.motion='';
+      const image=this.thumbnails.get(item.id)??thumbnail(this.cache,item,this.wardrobe.pet.style,garment=>this.wardrobe.preview(garment));
+      if(item.category==='furniture')this.thumbnails.set(item.id,image);
       image.setAttribute('aria-hidden','true');
       button.append(image,name,info);
       button.addEventListener('click',()=>this.select(item));
@@ -128,6 +156,7 @@ export class Shop {
     grid.scrollTop=scroll;
   }
   private select(item?:Item){
+    clearTimeout(this.previewTimer);
     this.selection=item;
     const scene=el<HTMLCanvasElement>('shop-scene');
     scene.hidden=this.button.hidden=!item;
@@ -139,7 +168,17 @@ export class Shop {
     for(const button of this.dialog.querySelectorAll<HTMLButtonElement>('[data-item]')){
       const chosen=button.dataset.item===item.id;
       button.setAttribute('aria-pressed',String(chosen));
-      if(chosen)preview(scene,this.cache,this.wallet.state.furniture,item,button.querySelector('canvas')!);
+      if(!chosen)continue;
+      const paint=preview(scene,this.cache,this.wallet.state.furniture,item,button.querySelector('canvas')!);
+      if(paint){
+        const tick=()=>{
+          if(!this.dialog.open||document.hidden)return;
+          const now=Date.now();
+          paint(now,this.reduced.matches);
+          this.previewTimer=window.setTimeout(tick,this.reduced.matches?60000-now%60000:100);
+        };
+        tick();
+      }
     }
     el('item-type').textContent=item.category==='furniture'?'Familia '+label(item):label(item);
     el('item-name').textContent=item.name;
@@ -152,7 +191,7 @@ export class Shop {
     const active=this.active(item);
     const playing=this.audio.musicPlaying||this.audio.musicLoading;
     const notes={
-      furniture:'En el rincón del café. Solo vos ves estos cambios.',
+      furniture:item.category==='furniture'?pieces[item.piece].location:'',
       skin:'También podés elegir esta skin en Perfil.',
       clothing:'Combiná la prenda con tu avatar y cambiá sus colores en el editor.',
       pet:'Usá P en la oficina para elegir su nombre y estilo.',
@@ -187,6 +226,7 @@ export class Shop {
     }
     if(item.category==='furniture'){
       await wallet.update(state=>furnish(state,item.id));
+      return;
     }else if(item.category==='music'){
       audio.selectTrack('rain');
       if(audio.musicPlaying||audio.musicLoading)audio.pauseMusic();

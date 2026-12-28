@@ -16,9 +16,15 @@ Entrá a la oficina y abrí **Tienda** o pulsá **B**. Ganás una moneda por cad
 
 Elegí un artículo para ver cómo queda, pulsá **Comprar** y después **Usar** o **Reproducir**. **Mis compras** filtra la categoría actual por artículos desbloqueados. Podés volver a usarlos sin pagar otra vez.
 
+En **Muebles** combiná la familia moderna, rústica, medieval, futurista o ciberpunk con el tipo de pieza. Hay 20 opciones por familia. La vista previa muestra dónde va cada artículo junto a tus otras compras. **Quitar** recupera la pieza original. Los juegos de sillas, escritorios, macetas, lámparas de techo y alfombras se aplican en conjunto.
+
+Con **Animados** podés comparar las 25 variantes con movimiento. El cucú rústico sale al empezar cada minuto y el reloj medieval tiene péndulo. Los cinco relojes y el original dan la hora del dispositivo. La cafetera original también suelta vapor, y los monitores del centro se actualizan solos. El vapor y el cucú se repiten más seguido en la tienda para que puedas verlos. Si activás la preferencia de movimiento reducido en el sistema, los muebles quedan quietos y la hora se actualiza cada minuto.
+
 | Artículos | Monedas por artículo | Dónde usarlos |
 |---|---:|---|
-| Mesas de centro y sillones | 1 y 2 | Combiná las familias moderna, rústica, medieval, futurista y ciberpunk en el rincón del café. **Quitar** restaura el mueble original. |
+| Mesa de centro, lámparas de techo, repisa, macetas, cuadro y herramientas | 1 | En el café, la pared de los ventanales y las macetas del estudio. |
+| Sillón, lámpara de lava, cafetera, ventilador, sillas, biblioteca, alfombras y heladera | 2 | En el café, junto al dispensador de agua y en las zonas de trabajo. |
+| Reloj, acuario, escritorios, mesa de reunión, suelo y paredes | 3 | Sobre la biblioteca, en la barra del café, en los puestos de trabajo y en la sala. |
 | Campera retro y túnica del bosque | 2 y 3 | Usalas sobre tu avatar o editá los colores en **Personalizar avatar → Ropa**. |
 | Conejo y panda | 3 y 4 | Elegí un estilo y un nombre en **Mascota**. |
 | Lluvia de neón | 4 | Ajustá la reproducción en **Configuración → Música**. |

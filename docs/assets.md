@@ -2,7 +2,9 @@
 
 ## Estudio · demo-v6
 
-El [catálogo](../apps/web/src/engine/catalog.ts) identifica cada pieza por familia y tipo. Los [sillones y mesas de centro](../apps/web/src/rendering/furniture.ts) se dibujan en memoria a 82 × 43 y 56 × 32 píxeles respectivamente. La tienda y la oficina usan el mismo dibujo. Se conservan los anclajes, la profundidad y las colisiones del estudio.
+El [catálogo](../apps/web/src/engine/catalog.ts) identifica cada pieza por familia y tipo. Los [sillones y mesas de centro](../apps/web/src/rendering/furniture.ts) se dibujan en memoria a 82 × 43 y 56 × 32 píxeles respectivamente. La tienda y la oficina usan las mismas capas de [Studio](../apps/web/src/rendering/studio.ts). Se conservan los anclajes, la profundidad y las colisiones del estudio.
+
+Los [acabados](../apps/web/src/rendering/finishes.ts) usan las áreas de suelo y pared del fondo y los colores del mobiliario de `scripts/art/props.mjs`. Las [decoraciones](../apps/web/src/rendering/decorations.ts) reemplazan regiones de la pared o las macetas. Las [animaciones](../apps/web/src/rendering/motion.ts) comparten el ciclo de dibujo y cada una reutiliza un lienzo pequeño. Las posiciones y cámaras de la [vista previa](../apps/web/src/rendering/shop-preview.ts) están en píxeles del arte del estudio. Si se modifica la geometría de los PNG originales, hay que revisar esas regiones, colores y cámaras.
 
 La pista instrumental [Lluvia de neón](../apps/web/public/assets/music/lluvia-de-neon.mp3) se generó para Pixel Office con Sound. Dura 64 segundos. Se ajustó el volumen al de Café junto al tren, se suavizaron los extremos y se exportó a MP3 estéreo de 48 kHz. Se descarga al iniciar la reproducción.
 
