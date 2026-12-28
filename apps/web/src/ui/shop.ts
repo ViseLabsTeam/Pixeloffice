@@ -26,7 +26,8 @@ export class Shop {
   private inventory='';
 
   constructor(private wallet:Wallet,private wardrobe:Wardrobe,private audio:AudioMixer,
-    private cache:AssetCache,private block:(open:boolean)=>void,signal:AbortSignal){
+    private cache:AssetCache,private block:(open:boolean)=>void,signal:AbortSignal,
+    private custom:()=>boolean,private place:(item:Extract<Item,{category:'furniture'}>)=>void){
     const options={signal};
     for(const family of familyIds)this.filter.add(new Option(families[family],family));
     for(const id of pieceIds)this.piece.add(new Option(pieces[id].label,id));
@@ -112,7 +113,7 @@ export class Shop {
     this.inventory=inventory;
   }
   private active(item:Item){
-    if(item.category==='furniture')return this.wallet.state.furniture[item.piece]===item.family;
+    if(item.category==='furniture')return !this.custom()&&this.wallet.state.furniture[item.piece]===item.family;
     if(item.category==='music')return this.audio.musicKind==='rain';
     return this.wardrobe.wearing(item);
   }
@@ -191,7 +192,7 @@ export class Shop {
     const active=this.active(item);
     const playing=this.audio.musicPlaying||this.audio.musicLoading;
     const notes={
-      furniture:item.category==='furniture'?pieces[item.piece].location:'',
+      furniture:item.category==='furniture'?(this.custom()?'Agregalo a tu diseño desde el creador de oficinas.':pieces[item.piece].location):'',
       skin:'También podés elegir esta skin en Perfil.',
       clothing:'Combiná la prenda con tu avatar y cambiá sus colores en el editor.',
       pet:'Usá P en la oficina para elegir su nombre y estilo.',
@@ -204,6 +205,8 @@ export class Shop {
       this.button.textContent='Comprar · '+item.price;
       this.button.disabled=missing>0;
       if(missing>0)note=(missing===1?'Te falta ':'Te faltan ')+coins(missing)+'. '+note;
+    }else if(item.category==='furniture'&&this.custom()){
+      this.button.textContent='Colocar';
     }else if(item.category==='music'){
       this.button.textContent=active&&playing?'Pausar':'Reproducir';
       if(active&&this.audio.musicError)note=this.audio.musicError;
@@ -225,6 +228,11 @@ export class Shop {
       return;
     }
     if(item.category==='furniture'){
+      if(this.custom()){
+        this.dialog.close();
+        this.place(item);
+        return;
+      }
       await wallet.update(state=>furnish(state,item.id));
       return;
     }else if(item.category==='music'){

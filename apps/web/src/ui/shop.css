@@ -1,4 +1,16 @@
-#shop-open { top:max(16px,env(safe-area-inset-top));right:calc(max(16px,env(safe-area-inset-right)) + 60px);gap:8px; }
+#office-tools {position:fixed;top:max(16px,env(safe-area-inset-top));right:calc(max(16px,env(safe-area-inset-right)) + 60px);display:flex;gap:12px;z-index:1;}
+#office-tools button {position:static;}
+#shop-open {gap:8px;}
+#design-open svg {width:20px;height:20px;color:var(--mint);}
+@media(max-width:590px){
+  #design-open span {display:none;}
+  #design-open {padding-inline:9px;}
+  #office-tools {gap:8px;}
+}
+@media(max-width:370px){
+  #office-tools {right:66px;}
+  #shop-open span:first-child {position:absolute;clip-path:inset(50%);}
+}
 .coin {
   display:inline-block;width:18px;height:18px;flex:none;background:#ffc955;
   border:2px solid #d57b36;box-shadow:inset 2px 2px #ffed95,inset -2px -2px #ec962e;
@@ -71,7 +83,7 @@
 #shop footer {color:#c1d2ca;font-size:11px;padding:12px 20px;}
 @media(max-width:710px) {
   #shop-open {padding-inline:8px;gap:5px;font-size:12px;}
-  #work-open {max-width:calc(100vw - 232px);gap:4px;font-size:12px;padding-inline:8px;}
+  #work-open {max-width:calc(100vw - 269px);gap:4px;font-size:12px;padding-inline:8px;}
   #work-label {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #shop {width:min(520px,100vw - 20px);max-height:calc(100dvh - 20px);}
   #shop header {flex-wrap:wrap;gap:8px;padding:10px 12px;}
@@ -97,4 +109,7 @@
 @media(max-width:380px){
   #work-open svg {display:none;}
   #shop-total,.shop-tools select,.shop-tools button {font-size:10px;padding:4px;}
+}
+@media(max-width:370px){
+  #work-open {max-width:calc(100vw - 222px);}
 }

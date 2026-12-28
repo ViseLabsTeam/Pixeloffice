@@ -11,9 +11,6 @@ async function hold(page:Page,key:string,milliseconds:number){
 test('oficina a pantalla completa, cuatro direcciones y cámara al redimensionar',async({page},info)=>{
   await page.goto('/');await expect(page.locator('#world')).toHaveAttribute('data-ready','true');await enterOffice(page);
   await expect(page.locator('#world')).toHaveAttribute('data-scene','office');
-  for(const [key,direction] of [['w','up'],['s','down'],['a','left'],['d','right']]){
-    await hold(page,key!,110);await expect(page.locator('#world')).toHaveAttribute('data-direction',direction!);
-  }
   const checkScreen=async()=>{
     const size=await page.locator('#world').evaluate(node=>{
       const canvas=node as HTMLCanvasElement,bounds=canvas.getBoundingClientRect(),scale=Number(canvas.dataset.worldScale);
@@ -29,10 +26,15 @@ test('oficina a pantalla completa, cuatro direcciones y cámara al redimensionar
     expect(size.cameraY+size.viewHeight).toBeLessThanOrEqual(1080.001);
   };
   await checkScreen();
-  await expect(page.locator('header:visible, aside:visible, footer:visible, dialog[open], button:visible:not(#open-settings,#work-open,#shop-open)')).toHaveCount(0);
+  await expect(page.locator('header:visible, aside:visible, footer:visible, dialog[open], button:visible:not(#open-settings,#work-open,#shop-open,#design-open)')).toHaveCount(0);
+  await expect(page.locator('#design-open')).toBeVisible();
   await expect(page.locator('#shop-open')).toBeVisible();
   await expect(page.locator('#work-open')).toBeVisible();
   await page.screenshot({path:`test-results/fullscreen-${info.project.name}.png`});
+  // Check the entry controls before walking into a desk's interaction area.
+  for(const [key,direction] of [['w','up'],['s','down'],['a','left'],['d','right']]){
+    await hold(page,key!,110);await expect(page.locator('#world')).toHaveAttribute('data-direction',direction!);
+  }
   const bitmapWidth=await page.locator('#world').evaluate(node=>(node as HTMLCanvasElement).width);
   await page.setViewportSize(info.project.name==='desktop'?{width:1100,height:800}:{width:844,height:390});
   await expect.poll(()=>page.locator('#world').evaluate(node=>(node as HTMLCanvasElement).width)).not.toBe(bitmapWidth);

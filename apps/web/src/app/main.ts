@@ -3,6 +3,8 @@ import { Wardrobe } from '../ui/wardrobe';
 import { Wallet } from '../engine/progress';
 import { pieceIds } from '../engine/catalog';
 import { Shop } from '../ui/shop';
+import { Designer } from '../ui/designer';
+import { Designs } from '../engine/designs';
 import { models } from '../avatar/art';
 import { LiveRoom } from '../engine/live-room';
 import { Work } from '../ui/work';
@@ -31,6 +33,7 @@ const controller = new AbortController();
 const cache = new AssetCache(demoMap);
 const renderer = new Renderer(canvas,demoMap,cache);
 const wallet=new Wallet(controller.signal);
+const designs=new Designs(()=>wallet.state);
 function applyFurniture(){
   const next=wallet.state.furniture;
   if(pieceIds.every(piece=>renderer.furniture[piece]===next[piece]))return;
@@ -49,6 +52,7 @@ const localMedia = new LocalMedia(
   audio
 );
 let world = new LocalWorld(demoMap);
+world.setLayout(designs.current);
 // Developer-only setup for visually checking colliders and input at a valid position.
 const debugParams = new URLSearchParams(window.location.search);
 if (import.meta.env.DEV && debugParams.get('debug') === 'colliders' && debugParams.has('x') && debugParams.has('y')) {
@@ -113,6 +117,7 @@ const input = new Input(canvas,wake,action,{
   r: () => { void resetWorld(); },
   p: () => wardrobe.openPet(),
   b: () => shop.open(),
+  o: () => designer.open(),
   t: () => work.open(),
   c: () => { void localMedia.toggle('camera'); },
   m: () => { void localMedia.toggle('microphone'); },
@@ -129,10 +134,12 @@ const board = new BoardPanel(screenShare,{
 let look=models[0]!.look;
 const live:LiveRoom=new LiveRoom({
   world:()=>world,
+  personal:()=>designs.current,
   profile:()=>({name:world.displayName,look}),
   redraw:wake,
   media:event=>calls.receive(event),
   update:event=>{
+    if(event==='state'&&(live.state==='solo'||live.state==='failed'))world.setLayout(designs.current);
     if(event==='state'||event==='joined'||event==='roster')calls.sync();
     if(event==='preview'){board.preview();return;}
     if(event==='drawing'||event==='joined')board.sync(live);
@@ -189,12 +196,22 @@ const wardrobe = new Wardrobe(demoMap,{
   blocked: blocked=>blockControls('pet',blocked)
 },controller.signal,wallet);
 applyFurniture();
-const shop=new Shop(wallet,wardrobe,audio,cache,on=>blockControls('shop',on),controller.signal);
+const shared=()=>live.online||live.state==='retrying';
+const designer=new Designer(cache,wallet,designs,{
+  block:on=>blockControls('designer',on),shared,
+  apply:()=>{
+    if(!shared())world.setLayout(designs.current);
+    notify(designs.temporary?'Solo se guardó en esta pestaña.':'Oficina guardada.');
+    wake();
+  }
+},controller.signal);
+const shop=new Shop(wallet,wardrobe,audio,cache,on=>blockControls('shop',on),controller.signal,
+  ()=>!!world.layout||!!designs.current,item=>designer.open(item));
 const menu = new OfficeMenu(audio,localMedia,{
-  enter:shared=>{shop.enter(true);work.enter(shared);},
+  enter:shared=>{element('design-open').hidden=false;shop.enter(true);work.enter(shared);},
   nameChanged: name => { world.displayName = name; canvas.dataset.playerName = name;live.setProfile(); },
   blocked: blocked => blockControls('menu',blocked),
-  leave: () => { shop.enter(false);work.exit();board.reset();screenShare.stop();void resetWorld(); },
+  leave: () => { element('design-open').hidden=true;shop.enter(false);work.exit();board.reset();screenShare.stop();void resetWorld(); },
   present: () => board.open('screen')
 });
 menu.start();
@@ -235,6 +252,7 @@ async function resetWorld() {
   try {
     await cache.prepare(next.scene);
     if (disposed) { next.destroy(); return; }
+    next.setLayout(world.layout);
     world.destroy(); world = next; lastTime = 0; notify('Volviste a la entrada.');
   } catch (error) { next.destroy(); notify(String(error),true); }
   finally { if (!disposed) { ready = true; menu.setReady(true); wake(); } }
@@ -256,7 +274,7 @@ window.addEventListener('pagehide',event => {
 },{signal:controller.signal});
 window.addEventListener('pageshow',event => { if (event.persisted) wake(); },{signal:controller.signal});
 if (import.meta.hot) import.meta.hot.dispose(dispose);
-cache.prepare(world.scene).then(() => {
+cache.prepare(demoMap.scenes[0]!).then(() => {
   if (disposed) return;
   ready = true; menu.setReady(true); canvas.dataset.ready = 'true'; notify('La oficina está lista para explorar.'); wake();
 }).catch(error => { if (!disposed) { const message = `No pudimos cargar la oficina: ${String(error)}`; notify(message,true); menu.setError(message); } });

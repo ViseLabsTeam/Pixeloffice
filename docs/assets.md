@@ -2,6 +2,8 @@
 
 ## Estudio · demo-v6
 
+El [creador](../apps/web/src/ui/designer.ts) y la [oficina personalizada](../apps/web/src/rendering/layout-art.ts) comparten el dibujo de cada pieza. El [contrato del plano](../packages/contracts/src/layout.ts) define las medidas y las bases físicas en píxeles de arte. El cliente y el servidor reconstruyen las colisiones y los puntos de interacción a escala ×4. El mapa original queda intacto. Si se agrega una pieza hay que revisar sus dimensiones, su base física, la profundidad y su representación individual.
+
 El [catálogo](../apps/web/src/engine/catalog.ts) identifica cada pieza por familia y tipo. Los [sillones y mesas de centro](../apps/web/src/rendering/furniture.ts) se dibujan en memoria a 82 × 43 y 56 × 32 píxeles respectivamente. La tienda y la oficina usan las mismas capas de [Studio](../apps/web/src/rendering/studio.ts). Se conservan los anclajes, la profundidad y las colisiones del estudio.
 
 Los [acabados](../apps/web/src/rendering/finishes.ts) usan las áreas de suelo y pared del fondo y los colores del mobiliario de `scripts/art/props.mjs`. Las [decoraciones](../apps/web/src/rendering/decorations.ts) reemplazan regiones de la pared o las macetas. Las [animaciones](../apps/web/src/rendering/motion.ts) comparten el ciclo de dibujo y cada una reutiliza un lienzo pequeño. Las posiciones y cámaras de la [vista previa](../apps/web/src/rendering/shop-preview.ts) están en píxeles del arte del estudio. Si se modifica la geometría de los PNG originales, hay que revisar esas regiones, colores y cámaras.

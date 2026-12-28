@@ -1,4 +1,4 @@
-import { canCloseDoor, canOccupy, contains, facing, initialDoors, move, sceneColliders, type Direction, type MapBundle, type Point, type Rect, type Scene, type Workstation } from '@pixel-office/contracts';
+import { canCloseDoor, canOccupy, contains, facing, initialDoors, layoutScene, move, sceneColliders, type Direction, type Layout, type MapBundle, type Point, type Rect, type Scene, type Workstation } from '@pixel-office/contracts';
 
 import { Companion, type PetConfig } from './companion';
 
@@ -28,6 +28,7 @@ export class LocalWorld {
   }
   moving = false;
   boardDirty = false;
+  layout?:Layout;
   displayName = '';
   readonly doors: Record<string, boolean>;
   colliders: Rect[];
@@ -59,6 +60,19 @@ export class LocalWorld {
     this.position = next; this.direction = direction;
     this.companion?.step(next,this.moving,seconds);
     return changed;
+  }
+  setLayout(layout?:Layout){
+    if(this.layout===layout)return;
+    this.layout=layout;
+    const base=this.map.scenes.find(scene=>scene.sceneId===this.map.entry.sceneId)!;
+    this.scene=layout?layoutScene(base,layout):base;
+    const spawn=this.scene.spawnPoints[this.map.entry.spawnId]!;
+    this.position={x:spawn.x,y:spawn.y};
+    this.direction=spawn.direction;
+    this.moving=false;
+    this.desk=undefined;
+    this.colliders=sceneColliders(this.map,this.scene,this.doors);
+    if(this.companion)this.setPet(this.companion.config);
   }
   nearbyDoor() {
     return this.scene.doors.find(door => contains(door.interactionArea, this.position));

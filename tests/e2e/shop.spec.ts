@@ -161,6 +161,10 @@ test('filtra piezas animadas, combina familias y respeta movimiento reducido',as
 });
 
 test('el café sale por intervalos y los relojes responden al tiempo real en la vista previa',async({page})=>{
+  // Install the clock before the shop schedules its first preview. Replacing
+  // timers later can leave the previous selection painting over the next one.
+  const now=Date.UTC(2026,0,1,12,0,1);
+  await page.clock.setFixedTime(now);
   await start(page,0);
   await page.locator('#shop-open').click();
   const scene=page.locator('#shop-scene');
@@ -168,11 +172,12 @@ test('el café sale por intervalos y los relojes responden al tiempo real en la 
   for(const [piece,offset] of [['coffee-modern',6000],['clock-rustic',4000],['clock-future',60000],
     ['lava-cyber',1800],['fan-modern',220]] as const){
     // Use the same wall time for the first frame on every device.
-    const now=Date.UTC(2026,0,1,12,0,1);
     await page.clock.setFixedTime(now);
-    await page.locator('[data-item="'+piece+'"]').click();
+    const item=page.locator('[data-item="'+piece+'"]');
+    await item.click();
+    await expect(item).toHaveAttribute('aria-pressed','true');
     const initial=await snapshot();
     await page.clock.setFixedTime(now+offset);
-    await expect.poll(snapshot).not.toBe(initial);
+    await expect.poll(async()=>await snapshot()!==initial,{message:piece+' debe cambiar de cuadro'}).toBe(true);
   }
 });

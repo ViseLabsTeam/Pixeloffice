@@ -45,6 +45,20 @@ async function connect(invite='',token='',extra={}){
 }
 
 describe('salas temporales en el servidor de la API',()=>{
+  it('comparte solo el plano inicial, aplica sus puestos y rechaza planos de invitados',async()=>{
+    const layout={items:[{piece:'desk',x:213,y:178,family:'future'}],floor:'rustic'};
+    const host=await connect('','',{layout:{...layout,owned:['desk-future']}});
+    const a=await host.take('joined');
+    expect(a.data.layout).toEqual(layout);
+    const guest=await connect(a.invite);
+    expect((await guest.take('joined')).data.layout).toEqual(layout);
+    host.send({type:'desk',id:'workstation-1'});
+    await expect.poll(()=>host.events.some(e=>e.type==='roster'&&e.members.some(m=>m.desk==='workstation-1'))).toBe(true);
+    const override=await connect(a.invite,'',{layout:{items:[]}});
+    expect((await override.take('closed')).message).toContain('Plano');
+    const blocked=await connect('','',{layout:{items:[{piece:'chair',x:230,y:229}]}});
+    expect((await blocked.take('closed')).message).toContain('Plano');
+  });
   it('limita las conversaciones por distancia, postes y tabiques del estudio',()=>{
     const scene=demoMap.scenes[0]!;
     expect(audible(scene,{x:520,y:600},{x:610,y:600})).toBe(true);
