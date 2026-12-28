@@ -1,9 +1,9 @@
 import type { AnimatedPiece, Family } from '../engine/catalog';
+import { sizes } from '@pixel-office/contracts';
 import { brush, gold, ink, shade, surface, white } from './pixels';
 
 type Pen=ReturnType<typeof brush>;
 const turn=Math.PI*2;
-const sizes={clock:[32,27],coffee:[24,35],fan:[32,39],lava:[20,30],aquarium:[38,26]} as const;
 export function clockAngles(date:Date){
   const minute=date.getMinutes()+date.getSeconds()/60;
   return {hour:(date.getHours()%12+minute/60)*turn/12,minute:minute*turn/60,second:date.getSeconds()*turn/60};

@@ -1,6 +1,8 @@
 import { petFeet } from '../engine/companion';
 import { drawPet } from './pet';
 import { Studio } from './studio';
+import { LayoutArt, layoutDelay, sortedItems } from './layout-art';
+import { depth, type Layout, type Placement } from '@pixel-office/contracts';
 import type { Furniture } from '../engine/catalog';
 import { avatarCanvas } from '../avatar/atlas';
 import { directions, frameWidth, frameHeight } from '../avatar/art';
@@ -18,6 +20,9 @@ export class Renderer {
   private animationTime=0;
   customAtlas?: HTMLCanvasElement;
   private studio:Studio;
+  private art:LayoutArt;
+  private layout?:Layout;
+  private placed:Placement[]=[];
   private decorTime=0;
   get furniture(){return this.studio.selected;}
   set furniture(next:Furniture){
@@ -76,6 +81,7 @@ export class Renderer {
   private trainEpoch: number | undefined;
   constructor(private readonly canvas:HTMLCanvasElement,private readonly map:MapBundle,private readonly cache:AssetCache){
     this.studio=new Studio(cache,{});
+    this.art=new LayoutArt(cache);
     const context=canvas.getContext('2d');
     if(!context)throw new Error('El navegador no permite dibujar la oficina.');
     this.context=context;
@@ -90,7 +96,8 @@ export class Renderer {
     const source=asset.sourceRect;
     context.fillStyle=scene.background.color;
     context.fillRect(0,0,this.floor.width,this.floor.height);
-    context.drawImage(this.studio.sprite(asset.assetId),source.x,source.y,source.width,source.height,0,0,this.floor.width,this.floor.height);
+    const ground=this.layout?this.art.floor(this.layout):this.studio.sprite(asset.assetId);
+    context.drawImage(ground,source.x,source.y,source.width,source.height,0,0,this.floor.width,this.floor.height);
   }
   private drawTrain(scene:Scene):number|null{
     if(!scene.windows.length)return null;
@@ -148,7 +155,7 @@ export class Renderer {
     // The sprite is on the wall, above the walkable area used by the E key.
     const board=scene.board,source=assetById(this.map,board.cleanAssetId).sourceRect;
     const bounds=worldRect({...source,x:0,y:0},board.position,board.scale);
-    if(contains(bounds,{x,y}))return 'board';
+    if(scene.interactions.some(i=>i.kind==='board')&&contains(bounds,{x,y}))return 'board';
   }
   private drawObject(object:SceneObject){
     const asset=assetById(this.map,object.assetId),source=asset.sourceRect;
@@ -206,6 +213,11 @@ export class Renderer {
   }
   draw(world:LocalWorld,seconds:number):number|null{
     const {scene,position}=world;
+    if(this.layout!==world.layout){
+      this.layout=world.layout;
+      this.placed=this.layout?sortedItems(this.layout):[];
+      this.sceneId='';
+    }
     if(scene.sceneId!==this.sceneId)this.prepareFloor(scene);
     const bounds=this.canvas.getBoundingClientRect();const dpr=Math.min(window.devicePixelRatio||1,2);
     const width=Math.max(1,Math.round(bounds.width*dpr)),height=Math.max(1,Math.round(bounds.height*dpr));
@@ -234,8 +246,10 @@ export class Renderer {
     context.setTransform(scale,0,0,scale,-cameraX*scale,-cameraY*scale);
     context.drawImage(this.floor,0,0);
     this.decorTime=Date.now();
-    const nextFrameMs=Math.min(this.drawTrain(scene)??Infinity,this.studio.delay(this.decorTime,this.reducedMotion.matches));
-    this.drawBoard(scene,world.boardDirty);
+    const still=this.reducedMotion.matches;
+    const delay=this.layout?layoutDelay(this.layout,this.decorTime,still):this.studio.delay(this.decorTime,still);
+    const nextFrameMs=Math.min(this.drawTrain(scene)??Infinity,delay);
+    if(!this.layout)this.drawBoard(scene,world.boardDirty);
     const objects=[...scene.objects].sort((a,b)=>assetById(this.map,a.assetId).renderOrder-assetById(this.map,b.assetId).renderOrder || a.position.y-b.position.y);
     const pet=world.companion;
     const seatedFeet=(seat:Point)=>({x:seat.x,y:seat.y+84});
@@ -274,7 +288,14 @@ export class Renderer {
     this.canvas.dataset.petY=pet?String(pet.position.y):'';
     // Preserve furniture order within each band, even if only one actor is behind it.
     let remaining=objects;
+    let index=0;
+    const paintThrough=(y:number)=>{
+      while(index<this.placed.length&&depth(this.placed[index]!)*4<=y){
+        this.art.paint(context,this.placed[index++]!,4,this.decorTime,still,world.boardDirty);
+      }
+    };
     for(const actor of actors){
+      paintThrough(actor.feet.y);
       remaining=remaining.filter(object=>{
         if(isBehindObject(assetById(this.map,object.assetId),object.position,actor.feet))return true;
         this.drawObject(object);
@@ -283,6 +304,7 @@ export class Renderer {
       actor.paint();
     }
     for(const object of remaining)this.drawObject(object);
+    paintThrough(Infinity);
     const tagPosition=(feet:Point,seat?:Point)=>seat?{x:seat.x,y:seat.y+16}:feet;
     for(const {peer,feet,seat} of peers)this.tag(peer.name,tagPosition(feet,seat));
     if(this.sharing)this.tag(world.displayName+' · vos',tagPosition(feet,seat),true);

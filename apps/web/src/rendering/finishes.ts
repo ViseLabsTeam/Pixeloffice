@@ -10,16 +10,18 @@ const finishes:Record<Family,[string,string,string,string]>={
   cyber:['#302a50','#403960','#534875','#574671']
 };
 
-function floor(ctx:CanvasRenderingContext2D,family:Family){
+function floor(ctx:CanvasRenderingContext2D,family:Family,open=false,original=false){
   const {box,line,tech,accent}=brush(ctx,family);
-  const [edge,base,light]=finishes[family];
+  const [edge,base,light]=original?['#b66a4f','#de9667','#ffbd7d'] as const:finishes[family];
   const plank=family==='rustic',stone=family==='medieval';
   const w=plank?44:stone?24:32,h=plank?8:stone?13:21;
   ctx.save();
   // The pillars and three original rugs are baked into the background.
   ctx.beginPath();ctx.rect(10,65,460,194);
-  for(const x of [136,336]){ctx.rect(x,65,9,59);ctx.rect(x,176,9,83);}
-  for(const [x,y,w,h] of rugs)ctx.rect(x,y-1,w+1,h+3);
+  if(!open){
+    for(const x of [136,336]){ctx.rect(x,65,9,59);ctx.rect(x,176,9,83);}
+    for(const [x,y,w,h] of rugs)ctx.rect(x,y-1,w+1,h+3);
+  }
   ctx.clip('evenodd');
   box(10,65,460,194,edge);
   for(let row=0;row*h<194;row++){
@@ -45,8 +47,10 @@ function floor(ctx:CanvasRenderingContext2D,family:Family){
       box(x+Math.floor(i*0.54)+dx,65+i,Math.floor(width/2)-2,1,i<42?'#ffe49744':'#ffe49724');
   }
   box(10,65,460,8,shade);
-  for(const x of [10,145,345])box(x,65,6,60,shade);
-  for(const x of [136,336])box(x+8,176,6,83,shade);
+  if(!open){
+    for(const x of [10,145,345])box(x,65,6,60,shade);
+    for(const x of [136,336])box(x+8,176,6,83,shade);
+  }
   ctx.restore();
 }
 function walls(ctx:CanvasRenderingContext2D,family:Family){
@@ -66,9 +70,9 @@ function walls(ctx:CanvasRenderingContext2D,family:Family){
     box(x,60,w,1,trim);ctx.restore();
   }
 }
-function carpets(ctx:CanvasRenderingContext2D,family:Family){
+function carpets(ctx:CanvasRenderingContext2D,family:Family,areas:readonly (readonly [number,number,number,number])[]=rugs){
   const {box,line,frame,dark,base,light,trim,accent,tech}=brush(ctx,family);
-  for(const [x,y,w,h] of rugs){
+  for(const [x,y,w,h] of areas){
     box(x,y,w,h,frame);box(x+1,y+1,w-2,h-2,dark);
     for(let i=0;i<w-6;i+=3){
       box(x+i+3,y-1,1,2,frame);box(x+i+3,y+h-1,1,2,frame);
@@ -89,10 +93,17 @@ function carpets(ctx:CanvasRenderingContext2D,family:Family){
   }
 }
 
-export function roomSurface(source:HTMLImageElement,selected:Furniture){
+export function singleRug(family:Family){
+  const ctx=surface(111,85);
+  carpets(ctx,family,[[0,1,111,83]]);
+  return ctx.canvas;
+}
+
+export function roomSurface(source:HTMLImageElement,selected:Furniture,open=false){
   const ctx=surface(480,270);
   ctx.drawImage(source,0,0);
-  if(selected.floor)floor(ctx,selected.floor);
+  if(open)floor(ctx,selected.floor??'rustic',true,!selected.floor);
+  else if(selected.floor)floor(ctx,selected.floor);
   if(selected.walls){
     walls(ctx,selected.walls);
     for(const [x,w] of [[15,68],[183,117],[350,59]] as const)

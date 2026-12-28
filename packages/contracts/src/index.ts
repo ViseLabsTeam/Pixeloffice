@@ -6,3 +6,4 @@ export * from './validation';
 export * from './room';
 export * from './task-board';
 export * from './drawing';
+export * from './layout';

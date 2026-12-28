@@ -41,7 +41,7 @@ function crop(source:HTMLCanvasElement,x:number,y:number,w:number,h:number){
   return ctx.canvas;
 }
 
-function furnitureIcon(cache:AssetCache,piece:Piece,family:Family){
+export function furnitureIcon(cache:AssetCache,piece:Piece,family:Family){
   if(animated(piece))return new MotionSprite(piece,family).frame(Date.now(),true);
   const selected={[piece]:family};
   switch(piece){

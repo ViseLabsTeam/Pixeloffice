@@ -9,16 +9,69 @@
   </head>
   <body>
     <main aria-label="Oficina Pixel Office">
-      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e t p b r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
+      <canvas id="world" tabindex="0" aria-label="Oficina interactiva" aria-describedby="controls-help hint" aria-keyshortcuts="w a s d ArrowUp ArrowLeft ArrowDown ArrowRight e t p b o r c m Escape">Tu navegador necesita Canvas para mostrar la oficina.</canvas>
     </main>
     <div class="sr-only">
-      <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. P abre las opciones de tu mascota. B abre la tienda. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
+      <p id="controls-help">WASD o flechas para moverte. E para interactuar. En pantalla táctil, arrastrá para moverte y tocá para interactuar. P abre las opciones de tu mascota. B abre la tienda. O abre el creador de oficinas. R vuelve a la entrada. C activa o apaga la cámara y M el micrófono. Escape abre la configuración.</p>
       <p id="hint"></p>
       <p id="status" role="status" aria-live="polite">Cargando la oficina…</p>
     </div>
-    <button id="shop-open" type="button" class="work-hud" hidden aria-haspopup="dialog" title="Personalizar oficina · B">
-      <span>Tienda</span><i class="coin" aria-hidden="true"></i><span id="coin-count">0</span><span class="sr-only"> monedas</span>
-    </button>
+    <div id="office-tools">
+      <button id="design-open" type="button" class="work-hud" hidden aria-haspopup="dialog" aria-label="Diseñar oficina" title="Diseñar oficina · O">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h9v2H3v12h12v-5h2v7H1zM5 10l7-7 3 3-7 7H5zm8-8 2-2 3 3-2 2z" fill="currentColor"/></svg><span>Diseñar</span>
+      </button>
+      <button id="shop-open" type="button" class="work-hud" hidden aria-haspopup="dialog" title="Personalizar oficina · B">
+        <span>Tienda</span><i class="coin" aria-hidden="true"></i><span id="coin-count">0</span><span class="sr-only"> monedas</span>
+      </button>
+    </div>
+    <dialog id="designer" aria-labelledby="design-title">
+      <header>
+        <div><p class="menu-eyebrow">PIXEL OFFICE</p><h2 id="design-title">Creador de oficinas</h2></div>
+        <button type="button" class="pixel-button" id="design-original">Usar estudio original</button>
+        <button type="button" class="close-button" id="design-close" aria-label="Cerrar creador">×</button>
+      </header>
+      <div class="design-body">
+        <section class="design-workspace" aria-label="Plano de la oficina">
+          <div class="design-toolbar">
+            <select id="design-slot" aria-label="Mis oficinas"></select>
+            <input id="office-name" aria-label="Nombre de la oficina" maxlength="24" placeholder="Mi oficina"/>
+            <select id="design-template" aria-label="Empezar con una plantilla">
+              <option value="" disabled selected>Plantillas</option>
+              <option value="empty">Desde cero</option>
+              <option value="studio">Estudio</option>
+              <option value="lounge">Sala de café</option>
+            </select>
+          </div>
+          <canvas id="design-plan" width="1440" height="810" tabindex="0" aria-label="Plano editable. Arrastrá para mover o usá las flechas." aria-describedby="design-help"></canvas>
+          <div class="design-toolbar design-actions">
+            <button id="design-undo" class="pixel-button" type="button" aria-label="Deshacer" title="Deshacer · Ctrl+Z">↶</button>
+            <button id="design-redo" class="pixel-button" type="button" aria-label="Rehacer" title="Rehacer · Ctrl+Y">↷</button>
+            <button id="design-grid" class="pixel-button" type="button" aria-pressed="false" title="Ajustar a la cuadrícula">Grilla</button>
+            <select id="design-layers" aria-label="Muebles colocados"></select>
+            <button id="design-copy" class="pixel-button" type="button">Duplicar</button>
+            <button id="design-remove" class="pixel-button" type="button">Quitar</button>
+          </div>
+          <p id="design-help" role="status"></p>
+        </section>
+        <section class="design-inventory" aria-label="Muebles disponibles">
+          <div class="design-toolbar">
+            <h3>Inventario</h3><span id="design-count"></span>
+          </div>
+          <select id="design-filter" aria-label="Filtrar inventario">
+            <option value="all">Todos los muebles</option>
+            <option value="basic">Básicos gratuitos</option>
+            <option value="owned">Mis compras</option>
+            <option value="motion">Animados</option>
+            <option value="surface">Suelos y paredes</option>
+          </select>
+          <div id="design-items"></div>
+        </section>
+      </div>
+      <footer>
+        <span id="design-note"></span>
+        <button id="design-save" type="button" class="pixel-button primary-button">Guardar y usar</button>
+      </footer>
+    </dialog>
     <dialog id="shop" aria-labelledby="shop-title">
       <header>
         <div><p class="menu-eyebrow">PIXEL OFFICE</p><h2 id="shop-title">Tienda</h2></div>

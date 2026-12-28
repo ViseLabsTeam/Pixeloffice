@@ -1,5 +1,5 @@
 import {
-  applyDrawing, blankPaper, invitePattern, maxChat, move, roomPath, TaskBoard, type BoardCommand, type ClientEvent, type Point, type Profile,
+  applyDrawing, blankPaper, invitePattern, maxChat, move, roomPath, TaskBoard, type BoardCommand, type ClientEvent, type Point, type Profile, type Layout,
   type Ink, type RoomData, type ServerEvent, type Step
 } from '@pixel-office/contracts';
 import { demoMap } from '@pixel-office/contracts/demo';
@@ -11,6 +11,7 @@ const reservationKey='pixel-office.reconnect';
 const fromLink=()=>location.hash.startsWith('#sala=')?location.hash.slice(6):'';
 type Hooks={
   world:()=>LocalWorld;
+  personal:()=>Layout|undefined;
   profile:()=>Profile;
   redraw:()=>void;
   update:(event:string)=>void;
@@ -79,7 +80,7 @@ export class LiveRoom {
     socket.onopen=()=>{
       if(this.socket!==socket)return;
       const hello:ClientEvent={type:'enter',invite:this.invite,token:this.token,
-        map:demoMap.mapVersion,profile:this.hooks.profile()};
+        map:demoMap.mapVersion,profile:this.hooks.profile(),layout:this.invite?undefined:this.hooks.personal()};
       socket.send(JSON.stringify(hello));
     };
     socket.onmessage=event=>{
@@ -137,6 +138,7 @@ export class LiveRoom {
         history.replaceState(null,'',this.link);
         const me=this.data.members.find(m=>m.id===this.id)!;
         this.pending=[];this.wasMoving=false;this.seq=me.seq;
+        this.hooks.world().setLayout(event.data.layout);
         this.place(me.position);this.hooks.world().direction=me.direction;
         break;
       }

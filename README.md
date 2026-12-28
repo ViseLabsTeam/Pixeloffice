@@ -1,6 +1,6 @@
 # Pixel Office
 
-Demo de portafolio de **Vice Labs** con Canvas 2D y TypeScript. Objetivo final: oficina fija, acceso sin cuenta y sesiones temporales de hasta diez participantes, según las especificaciones [00–08 v2](00_LEEME.md).
+Demo de portafolio de **Vice Labs** con Canvas 2D y TypeScript. Incluye un estudio, oficinas personalizadas, acceso sin cuenta y sesiones temporales de hasta diez participantes. [Especificaciones originales 00–08 v2](00_LEEME.md).
 
 Podés explorar la oficina de pixel art a solas o crear una [sala temporal para diez personas](capturas/equipo.png). Elegí a Bruno, Vera, Milo o Iris. Cada personaje tiene cuatro direcciones y pasos animados. La sala incluye un café con sillón, cuatro puestos de trabajo y una mesa de reuniones junto al pizarrón interactivo. El tren cruza los ventanales de derecha a izquierda.
 
@@ -9,6 +9,17 @@ Podés explorar la oficina de pixel art a solas o crear una [sala temporal para 
 **Personalizar avatar** abre el [editor por piezas](capturas/editor.png) en la entrada o en Perfil. Podés combinar peinados, ojos, bocas, accesorios y prendas con tonos independientes. Poné nombre a tu diseño y elegí **Guardar avatar** o **Guardar copia**. Tu [colección](capturas/coleccion.png), la selección y la mascota se conservan al cerrar el navegador en el mismo perfil y dirección.
 
 En [Mascota](capturas/mascota.png) elegí un gato, un perro o **Sin mascota**. Probá los estilos **Clásico**, **Gala**, **Nieve**, **Flor** y **Corona** y pulsá **Guardar**. Dentro de la oficina, tocá a tu mascota o pulsá **P** para cambiarle el estilo, [acariciarla](capturas/caricia.png), jugar o darle un premio.
+
+## Crear una oficina
+
+Entrá y pulsá **Diseñar** (el lápiz en móvil) o **O**. Elegí uno de los tres espacios guardados en este navegador y poné un nombre. Podés empezar con el espacio vacío o elegir **Plantillas → Desde cero**, **Estudio** o **Sala de café**. Las plantillas son distribuciones editables con muebles básicos y las variantes que tengas equipadas.
+
+1. Elegí entre los ocho básicos gratuitos y tus compras. Podés reutilizar los muebles sin gastar monedas. Cada oficina admite hasta 80 piezas y un pizarrón. Los suelos y paredes se aplican a toda la sala. Volvé a elegir el mismo acabado para quitarlo.
+2. Arrastrá una pieza sobre el plano o tocá el inventario y luego su destino. Las flechas permiten ajustar la posición y **Grilla** encaja las piezas cada ocho píxeles. Si dos piezas se superponen, elegí la que querés mover en la lista debajo del plano.
+3. Podés duplicar, quitar, deshacer o rehacer. Dejá despejada la entrada marcada con la flecha y pulsá **Guardar y usar**. La mesa de reunión, los escritorios y el pizarrón conservan sus funciones en la nueva ubicación.
+4. **Usar estudio original** recupera la oficina predeterminada con las compras equipadas y conserva tus diseños. Si usás un diseño, **Colocar** en la tienda abre el editor con la compra elegida.
+
+Cuando creás una sala de equipo con un diseño activo, tus invitados ven una copia de esa distribución. Las compras siguen en tu inventario. Los cambios que guardes dentro de la sala se aplican cuando salgas y a futuras salas. Si te unís con una invitación, al salir recuperás tu propia oficina.
 
 ## Personalizar la oficina
 
@@ -30,7 +41,7 @@ Con **Animados** podés comparar las 25 variantes con movimiento. El cucú rúst
 | Lluvia de neón | 4 | Ajustá la reproducción en **Configuración → Música**. |
 | Skins Luna y Volt | 5 | Elegilas en **Perfil** o en la entrada. Sus accesorios aparecen en el editor. |
 
-El navegador guarda el tiempo y las compras en este perfil y dirección. Si borrás los datos del sitio, perdés el progreso. Las monedas solo sirven dentro de la app. En una sala, el equipo ve tu avatar y su ropa. La decoración, la mascota y la música son personales.
+El navegador guarda el tiempo, las compras y tus diseños en este perfil y dirección. Si borrás los datos del sitio, perdés el progreso. Las monedas solo sirven dentro de la app. En una sala, el equipo ve tu avatar y su ropa. La decoración del estudio original, la mascota y la música son personales.
 
 El estudio conserva su distribución. Para una etapa posterior queda elegir entre oficinas predeterminadas, incluido el estudio actual, o armar una desde cero con los muebles desbloqueados.
 

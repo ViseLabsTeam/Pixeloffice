@@ -1,10 +1,7 @@
 import { models, type Appearance } from '@pixel-office/contracts/appearance';
 
-export const families = {
-  modern: 'Moderna', rustic: 'Rústica', medieval: 'Medieval',
-  future: 'Futurista', cyber: 'Ciberpunk'
-};
-export type Family = keyof typeof families;
+import { families, type Family, type Piece } from '@pixel-office/contracts';
+export {families,type Family,type Piece};
 // Stable keys double as placement slots, so old purchases still refer to the
 // same item even when the shop is sorted or a family gains new pieces.
 export const pieces = {
@@ -28,8 +25,7 @@ export const pieces = {
   art:            {label:'Cuadros',price:1,location:'Sobre la impresora, en lugar del corcho.'},
   fridge:         {label:'Heladeras',price:2,location:'En la cocina, junto a la mesada.'},
   tools:          {label:'Herramientas',price:1,location:'Panel de herramientas junto a la heladera.'}
-} as const;
-export type Piece = keyof typeof pieces;
+} as const satisfies Record<Piece,{label:string;price:number;location:string}>;
 export const pieceIds=Object.keys(pieces) as Piece[];
 export const animatedPieces=['lava','clock','coffee','fan','aquarium'] as const satisfies readonly Piece[];
 export type AnimatedPiece=typeof animatedPieces[number];

@@ -4,7 +4,7 @@ import type { EventEmitter } from 'node:events';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
-  MAX_SESSION_PARTICIPANTS, canOccupy, contains, facing, initialDoors, invitePattern,
+  MAX_SESSION_PARTICIPANTS, canOccupy, contains, facing, initialDoors, invitePattern, layoutScene, parseLayout,
   applyDrawing, blankPaper, validInk, maxLines, type DrawingChange, type Ink,
   maxChat, maxFiles, TaskBoard, move, resourceLink, roomPath, sceneColliders,
   type ClientEvent, type Member, type Pose, type Profile, type RoomData, type ServerEvent
@@ -14,9 +14,7 @@ import { parseAppearance } from '@pixel-office/contracts/appearance';
 import { maxSignalBytes } from '@pixel-office/contracts';
 import { Calls, iceServers } from './calls';
 
-const scene=demoMap.scenes.find(s=>s.sceneId===demoMap.entry.sceneId)!;
-const spawn=scene.spawnPoints[demoMap.entry.spawnId]!;
-const solids=sceneColliders(demoMap,scene,initialDoors(demoMap));
+const studio=demoMap.scenes.find(s=>s.sceneId===demoMap.entry.sceneId)!;
 const secret=()=>randomBytes(18).toString('base64url');
 const clean=(value:unknown,limit:number)=>{
   if(typeof value!=='string'||value.length>limit)return '';
@@ -34,6 +32,8 @@ type Guest={
   credit:number; last:number; dirty:boolean; lastStep:number; requestId:number;
 };
 type Room=Omit<RoomData,'members'|'tasks'|'stories'>&{
+  scene:typeof studio;
+  solids:ReturnType<typeof sceneColliders>;
   calls:Calls;
   board:TaskBoard;
   members:Map<string,Guest>; invite:string; expires:number; next:number;
@@ -72,6 +72,8 @@ function drop(room:Room,guest:Guest){
 }
 function command(room:Room,guest:Guest,event:ClientEvent){
   const a=guest.actor;
+  const {scene,solids}=room;
+  const spawn=scene.spawnPoints[demoMap.entry.spawnId]!;
   const error=(message:string)=>send(guest.ws!,{type:'error',message});
   switch(event.type){
     case 'desk':{
@@ -218,7 +220,8 @@ export function attachRooms(server:EventEmitter,graceMs=30_000,path=roomPath){
       let event:ClientEvent;
       try{event=JSON.parse(bytes.toString());}catch{return reject('Mensaje ilegible.');}
       if(!event||typeof event!=='object')return reject('Mensaje inválido.');
-      if(event.type!=='signal'&&(!Buffer.isBuffer(bytes)||bytes.length>4096||packets-signals>90))return reject('Se excedió el límite de mensajes.');
+      const limit=!guest&&event.type==='enter'&&event.layout?8192:4096;
+      if(event.type!=='signal'&&(!Buffer.isBuffer(bytes)||bytes.length>limit||packets-signals>90))return reject('Se excedió el límite de mensajes.');
       if(guest&&room){
         if(event.type==='signal'){
           if(++signals>120)return reject('Demasiados mensajes de llamada.');
@@ -252,18 +255,22 @@ export function attachRooms(server:EventEmitter,graceMs=30_000,path=roomPath){
         command(room,guest,action);
         return;
       }
-      if(event.type!=='enter'||!keys(event,'type','invite','token','profile','map')||event.map!==demoMap.mapVersion||
+      if(event.type!=='enter'||!keys(event,'type','invite','token','profile','map','layout')||event.map!==demoMap.mapVersion||
         typeof event.invite!=='string'||typeof event.token!=='string')return reject('Entrada inválida. Actualizá la página.');
       const identity=profile(event.profile);
       if(!identity)return reject('Revisá tu nombre y avatar.');
+      const layout=parseLayout(event.layout);
+      if(event.layout!==undefined&&(!layout||event.invite||event.token))return reject('Plano de oficina inválido.');
       if(!event.invite&&!event.token){
         if(rooms.size>=48)return reject('No quedan salas disponibles. Probá más tarde.');
+        const scene=layout?layoutScene(studio,layout):studio;
+        const solids=sceneColliders(demoMap,scene,initialDoors(demoMap));
         const members=new Map<string,Guest>();
         const calls=new Calls(scene,()=>Array.from(members.values(),g=>g.actor),(id,event)=>{
           const target=members.get(id)?.ws;
           if(target)send(target,event);
         });
-        room={invite:secret(),members,calls,messages:[],board:new TaskBoard(),files:[],paper:blankPaper(),next:0,expires:Date.now()+4*3600_000};
+        room={invite:secret(),layout,scene,solids,members,calls,messages:[],board:new TaskBoard(),files:[],paper:blankPaper(),next:0,expires:Date.now()+4*3600_000};
         rooms.set(room.invite,room);
       }else if(invitePattern.test(event.invite))room=rooms.get(event.invite);
       if(!room||room.expires<=Date.now())return reject('Esta sala terminó o el enlace es incorrecto.');
@@ -276,6 +283,8 @@ export function attachRooms(server:EventEmitter,graceMs=30_000,path=roomPath){
       }else{
         if(room.members.size>=MAX_SESSION_PARTICIPANTS)return reject('La sala está llena. Hay diez plazas ocupadas.');
         const peers=roster(room);
+        const {scene,solids}=room;
+        const spawn=scene.spawnPoints[demoMap.entry.spawnId]!;
         const position=[0,-120,140,-220,240,-320,340,-420,440,-520].map(dx=>({x:spawn.x+dx,y:spawn.y}))
           .find(p=>canOccupy(demoMap,scene,p,solids)&&peers.every(other=>Math.hypot(p.x-other.position.x,p.y-other.position.y)>80))??{x:spawn.x,y:spawn.y};
         const actor:Member={...identity,id:secret(),position,direction:spawn.direction,moving:false,seq:0,online:true,desk:''};
@@ -286,7 +295,7 @@ export function attachRooms(server:EventEmitter,graceMs=30_000,path=roomPath){
       guest.ws=ws;guest.until=Infinity;
       const members=roster(room);
       send(ws,{type:'joined',id:guest.actor.id,token:guest.token,invite:room.invite,requestId:guest.requestId,ice:iceServers(guest.actor.id),
-        data:{members,messages:room.messages,tasks:room.board.tasks,stories:room.board.storiesFor(guest.actor.id),files:room.files,paper:room.paper}});
+        data:{members,layout:room.layout,messages:room.messages,tasks:room.board.tasks,stories:room.board.storiesFor(guest.actor.id),files:room.files,paper:room.paper}});
       for(const other of room.members.values())if(other.preview)
         send(ws,{type:'preview',author:other.actor.id,ink:other.preview});
       broadcast(room,{type:'roster',members},ws);

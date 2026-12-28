@@ -1,6 +1,7 @@
 import type { Appearance } from './appearance';
 import type { Paper, Ink, DrawingChange } from './drawing';
 import type { Direction, Point } from './map';
+import type { Layout } from './layout';
 import type { BoardCommand, Proposal, Task } from './task-board';
 
 export const roomPath = '/office/live';
@@ -31,12 +32,12 @@ export type Pose = { id:string; position:Point; direction:Direction; moving:bool
 export type Member = Profile & Pose & { online:boolean; desk:string };
 export type Message = { id:number; author:string; sender:string; text:string; time:number };
 export type Resource = { id:number; title:string; url:string; author:string };
-export type RoomData = { members:Member[]; messages:Message[]; tasks:Task[]; stories:Proposal[]; files:Resource[]; paper:Paper };
+export type RoomData = { members:Member[]; messages:Message[]; tasks:Task[]; stories:Proposal[]; files:Resource[]; paper:Paper; layout?:Layout };
 export type Step = { type:'step'; x:number; y:number; dt:number; seq:number };
 export type ClientEvent =
   | { type:'media'; state:MediaState }
   | Signal
-  | { type:'enter'; invite:string; token:string; profile:Profile; map:string }
+  | { type:'enter'; invite:string; token:string; profile:Profile; map:string; layout?:Layout }
   | { type:'profile'; profile:Profile }
   | { type:'desk'; id:string }
   | Step | { type:'reset' | 'leave' }
